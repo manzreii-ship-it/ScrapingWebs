@@ -1,4 +1,6 @@
+const APP_VERSION='3.1.1';
 const $=id=>document.getElementById(id);
+document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
 function setSource(id,state,label){const e=$(id);e.className=state;e.querySelector('i').textContent=label}
 function normalize(s){return (s||'').toLowerCase().replace(/https?:\/\/doi.org\//g,'').replace(/[^a-z0-9]+/g,' ').trim()}
@@ -117,12 +119,12 @@ async function newsRss(q,n){
  diagnostic.className='notice';
  diagnostic.style.cssText='margin:14px 0;padding:14px;border:1px solid #344255;border-radius:12px;line-height:1.6';
  if(fetched===0){
-  diagnostic.textContent='ANTARA RSS: tidak ada item yang berhasil diterima. '+failed+'/'+feeds.length+' feed gagal. Kemungkinan gateway RSS/CORS dibatasi atau jaringan tidak dapat mengaksesnya. Coba lagi nanti.';
+  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+': tidak ada item yang berhasil diterima. '+failed+'/'+feeds.length+' feed gagal. Kemungkinan gateway RSS/CORS dibatasi atau jaringan tidak dapat mengaksesnya. Coba lagi nanti.';
   if(errors.length)diagnostic.title=errors.slice(0,5).join(' | ');
  }else if(matched===0){
-  diagnostic.textContent='ANTARA RSS: '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'". Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
+  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+': '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'". Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
  }else{
-  diagnostic.textContent='ANTARA RSS BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok; '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
+  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok; '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
  }
  $('results').prepend(diagnostic);
  if(fetched===0)throw Error('ANTARA RSS tidak menerima data dari gateway. Lihat pesan diagnostik di bagian hasil.');
