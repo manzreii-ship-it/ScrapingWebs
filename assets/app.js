@@ -30,39 +30,73 @@ async function openalex(q,n){
  }
 }
 async function newsRss(q,n){
- // Pull several official ANTARA category feeds, not only the single latest-news feed.
- // RSS is converted to JSON because this static GitHub Pages app cannot rely on RSS CORS.
+ // Official ANTARA RSS feeds. GitHub Pages cannot read cross-origin XML directly,
+ // so try two public RSS/CORS gateways and report failures transparently.
  const feeds=[
   ['ANTARA Terkini','https://www.antaranews.com/rss/terkini.xml'],
   ['ANTARA Ekonomi','https://www.antaranews.com/rss/ekonomi.xml'],
+  ['ANTARA Bisnis','https://www.antaranews.com/rss/ekonomi-bisnis.xml'],
+  ['ANTARA Finansial','https://www.antaranews.com/rss/ekonomi-finansial.xml'],
   ['ANTARA Metro','https://www.antaranews.com/rss/metro.xml'],
+  ['ANTARA Kriminalitas','https://www.antaranews.com/rss/metro-kriminalitas.xml'],
   ['ANTARA Dunia','https://www.antaranews.com/rss/dunia.xml'],
+  ['ANTARA Internasional','https://www.antaranews.com/rss/dunia-internasional.xml'],
   ['ANTARA Tekno','https://www.antaranews.com/rss/tekno.xml'],
   ['ANTARA Hukum','https://www.antaranews.com/rss/hukum.xml'],
   ['ANTARA Politik','https://www.antaranews.com/rss/politik.xml'],
   ['ANTARA Humaniora','https://www.antaranews.com/rss/humaniora.xml'],
   ['ANTARA Warta Bumi','https://www.antaranews.com/rss/warta-bumi.xml'],
-  ['ANTARA Top News','https://www.antaranews.com/rss/top-news.xml']
+  ['ANTARA Top News','https://www.antaranews.com/rss/top-news.xml'],
+  ['ANTARA Olahraga','https://www.antaranews.com/rss/olahraga.xml'],
+  ['ANTARA Lifestyle','https://www.antaranews.com/rss/lifestyle.xml'],
+  ['ANTARA Hiburan','https://www.antaranews.com/rss/hiburan.xml']
  ];
  const terms=normalize(q).split(' ').filter(w=>w.length>1);
- let fetched=0, matched=0, failed=0;
- const all=[];
+ let fetched=0, failed=0, matched=0, gateway='';
+ const all=[], errors=[];
+ async function getFeed(feed){
+  // First gateway returns parsed JSON; second returns raw XML for browser parsing.
+  const u1='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
+  try{
+   const r=await fetch(u1,{cache:'no-store'});
+   if(!r.ok)throw Error('rss2json HTTP '+r.status);
+   const d=await r.json();
+   if(d.status!=='ok')throw Error(d.message||'rss2json error');
+   gateway='rss2json';
+   return (d.items||[]).map(x=>({title:x.title,link:x.link,pubDate:x.pubDate,description:x.description,content:x.content}));
+  }catch(first){
+   const u2='https://api.allorigins.win/raw?url='+encodeURIComponent(feed);
+   const r=await fetch(u2,{cache:'no-store'});
+   if(!r.ok)throw Error('rss2json: '+first.message+'; AllOrigins HTTP '+r.status);
+   const xml=await r.text();
+   const doc=new DOMParser().parseFromString(xml,'text/xml');
+   if(doc.querySelector('parsererror'))throw Error('RSS XML tidak valid');
+   gateway='AllOrigins';
+   return [...doc.querySelectorAll('item')].map(x=>({
+    title:x.querySelector('title')?.textContent||'',
+    link:x.querySelector('link')?.textContent||'',
+    pubDate:x.querySelector('pubDate')?.textContent||'',
+    description:x.querySelector('description')?.textContent||'',
+    content:x.getElementsByTagName('content:encoded')[0]?.textContent||''
+   }));
+  }
+ }
  await Promise.all(feeds.map(async ([name,feed])=>{
   try{
-   const endpoint='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
-   const response=await fetch(endpoint);
-   if(!response.ok)throw Error('HTTP '+response.status);
-   const data=await response.json();
-   if(data.status!=='ok')throw Error(data.message||'RSS converter error');
-   const items=data.items||[];
+   const items=await getFeed(feed);
    fetched+=items.length;
    for(const item of items){
-    const hay=normalize((item.title||'')+' '+(item.description||'')+' '+(item.content||''));
-    // Require every meaningful keyword token to reduce irrelevant matches.
-    const isMatch=terms.length===0||terms.every(t=>hay.includes(t));
-    if(isMatch)all.push({...item,_feedName:name});
+    const title=normalize(item.title||'');
+    const body=normalize((item.description||'')+' '+(item.content||''));
+    const hay=title+' '+body;
+    // Search is tolerant: a story matches when at least one meaningful token
+    // occurs; ranking favors stories containing more of the user's terms.
+    const hits=terms.filter(t=>hay.includes(t));
+    if(!terms.length||hits.length){
+     all.push({...item,_feedName:name,_score:hits.length*10+(terms.some(t=>title.includes(t))?5:0)});
+    }
    }
-  }catch(err){failed++;console.warn('RSS feed failed:',name,err)}
+  }catch(err){failed++;errors.push(name+': '+err.message);console.warn('ANTARA RSS failed:',name,err)}
  }));
  const seen=new Set();
  const unique=all.filter(item=>{
@@ -70,30 +104,28 @@ async function newsRss(q,n){
   if(!key||seen.has(key))return false;
   seen.add(key);return true;
  });
+ unique.sort((a,b)=>(b._score-a._score)||(new Date(b.pubDate||0)-new Date(a.pubDate||0)));
  matched=unique.length;
- unique.sort((a,b)=>new Date(b.pubDate||0)-new Date(a.pubDate||0));
  for(const item of unique.slice(0,n)){
   if(stopped)return;
-  add({
-   source:item._feedName||'ANTARA RSS',
-   title:item.title||'Tanpa judul',
-   url:item.link||'https://www.antaranews.com/',
-   year:item.pubDate||'',
+  add({source:item._feedName||'ANTARA RSS',title:item.title||'Tanpa judul',
+   url:item.link||'https://www.antaranews.com/',year:item.pubDate||'',
    summary:(item.description||item.content||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,900),
-   doi:'',authors:'',journal:'ANTARA News'
-  });
+   doi:'',authors:'',journal:'ANTARA News'});
  }
- const diagnostic=document.createElement('p');
+ const diagnostic=document.createElement('div');
  diagnostic.className='notice';
- if(failed===feeds.length){
-  diagnostic.textContent='ANTARA RSS gagal diakses pada semua '+feeds.length+' feed. Kemungkinan layanan konversi RSS sedang membatasi akses atau tidak merespons.';
+ diagnostic.style.cssText='margin:14px 0;padding:14px;border:1px solid #344255;border-radius:12px;line-height:1.6';
+ if(fetched===0){
+  diagnostic.textContent='ANTARA RSS: tidak ada item yang berhasil diterima. '+failed+'/'+feeds.length+' feed gagal. Kemungkinan gateway RSS/CORS dibatasi atau jaringan tidak dapat mengaksesnya. Coba lagi nanti.';
+  if(errors.length)diagnostic.title=errors.slice(0,5).join(' | ');
  }else if(matched===0){
-  diagnostic.textContent='ANTARA RSS berhasil diperiksa: '+fetched+' item diterima dari feed yang berhasil, tetapi tidak ada yang cocok dengan semua kata kunci "'+q+'". Feed RSS hanya memuat berita terbaru/terbatas, bukan arsip lengkap. Feed gagal: '+failed+'/'+feeds.length+'.';
+  diagnostic.textContent='ANTARA RSS: '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'". Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
  }else{
-  diagnostic.textContent='ANTARA RSS: '+fetched+' item diperiksa dari beberapa kategori; '+matched+' berita cocok, '+Math.min(matched,n)+' ditampilkan. Feed gagal: '+failed+'/'+feeds.length+'.';
+  diagnostic.textContent='ANTARA RSS BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok; '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
  }
- $('results').append(diagnostic);
- if(fetched===0&&failed>0)throw Error('Semua feed gagal. Coba lagi nanti.');
+ $('results').prepend(diagnostic);
+ if(fetched===0)throw Error('ANTARA RSS tidak menerima data dari gateway. Lihat pesan diagnostik di bagian hasil.');
 }
 async function runJob(id,label,fn,q,n){
  active++;updateCounts();setSource(id,'running','MENCARI');
