@@ -1,4 +1,4 @@
-const APP_VERSION='3.3.2';
+const APP_VERSION='3.4.0';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
@@ -32,63 +32,69 @@ async function openalex(q,n){
  }
 }
 async function newsRss(q,n){
-// Bidirectional Indonesian/English topic vocabulary. A query in either
-// language expands to related terms before matching RSS title and summary.
-const NEWS_SYNONYM_GROUPS = [
- ['conflict','conflicts','konflik','perang','war','wars','bentrokan','clash','clashes','pertikaian','dispute','disputes','ketegangan','tension','tensions','invasi','invasion','serangan','attack','attacks','gencatan senjata','ceasefire','hostilities','permusuhan'],
- ['banjir','flood','floods','flooding','genangan','luapan','luapan sungai','terendam','merendam','hujan deras','curah hujan','bencana hidrometeorologi'],
- ['economy','economic','ekonomi','perekonomian','inflasi','inflation','rupiah','nilai tukar','kurs','investasi','investment','perdagangan','trade','ekspor','export','impor','import','pasar','market','harga pangan','pertumbuhan ekonomi','business','bisnis','finance','keuangan'],
- ['school','schools','sekolah','pendidikan','education','siswa','student','students','murid','pelajar','guru','teacher','teachers','kurikulum','kampus','universitas','university','kuliah','mahasiswa'],
- ['politics','political','politik','pemilu','election','elections','pilpres','pemilihan','partai','parlemen','presiden','pemerintah','government'],
- ['earthquake','gempa','gempa bumi','seismik','tsunami'],
- ['fire','fires','kebakaran','terbakar','pemadam'],
- ['health','kesehatan','rumah sakit','hospital','dokter','medical','medis','penyakit','wabah','virus'],
- ['technology','teknologi','digital','artificial intelligence','kecerdasan buatan','ai','siber','cyber','internet'],
- ['environment','lingkungan','iklim','climate','polusi','pencemaran','hutan','deforestasi','sampah'],
- ['crime','kriminal','kriminalitas','kejahatan','polisi','penangkapan','tersangka','korupsi','corruption'],
- ['transport','transportasi','lalu lintas','kemacetan','traffic','kecelakaan','accident','mudik','kereta','pesawat'],
- // Geopolitical/entity topics: queries like Russia/Rusia should also find
- // relevant stories that refer to the country through its leaders or cities.
- ['rusia','russia','russian','russians','moskow','moskwa','moscow','kremlin','putin','ukraina','ukraine','ukrainian','kyiv','kiev'],
- ['israel','israeli','palestina','palestine','palestinian','gaza','hamas','tepi barat','west bank'],
- ['amerika','amerika serikat','united states','us','usa','america','american','washington','white house','trump'],
- ['china','tiongkok','beijing','cina','chinese','xi jinping'],
- ['iran','iranian','teheran','tehran'],
- ['yaman','yemen','houthi','houthi rebels','laut merah','red sea'],
- ['indonesia','indonesian','jakarta','nusantara','pemerintah indonesia']
-].map(group=>group.map(normalize));
+// Strict bilingual matching: expand only direct translations/inflections.
+// Do NOT expand a country into related countries, or a broad topic into loosely
+// associated concepts. This prevents unrelated headlines (e.g. Huawei devices)
+// from matching a search for "Conflict".
+const DIRECT_NEWS_ALIASES = {
+ conflict:['conflict','conflicts','konflik'],
+ war:['war','wars','perang'],
+ banjir:['banjir','flood','floods','flooding'],
+ flood:['banjir','flood','floods','flooding'],
+ economy:['economy','economic','ekonomi','perekonomian'],
+ ekonomi:['economy','economic','ekonomi','perekonomian'],
+ school:['school','schools','sekolah'],
+ sekolah:['school','schools','sekolah'],
+ education:['education','pendidikan'],
+ pendidikan:['education','pendidikan'],
+ politics:['politics','political','politik'],
+ politik:['politics','political','politik'],
+ earthquake:['earthquake','gempa','gempa bumi'],
+ gempa:['earthquake','gempa','gempa bumi'],
+ fire:['fire','fires','kebakaran'],
+ kebakaran:['fire','fires','kebakaran'],
+ health:['health','kesehatan'],
+ kesehatan:['health','kesehatan'],
+ technology:['technology','teknologi'],
+ teknologi:['technology','teknologi'],
+ environment:['environment','lingkungan'],
+ lingkungan:['environment','lingkungan'],
+ crime:['crime','criminal','kriminal','kriminalitas','kejahatan'],
+ kriminal:['crime','criminal','kriminal','kriminalitas','kejahatan'],
+ transport:['transport','transportation','transportasi'],
+ transportasi:['transport','transportation','transportasi'],
+ russia:['russia','russian','rusia'],
+ russian:['russia','russian','rusia'],
+ rusia:['russia','russian','rusia'],
+ ukraine:['ukraine','ukrainian','ukraina'],
+ ukraina:['ukraine','ukrainian','ukraina'],
+ israel:['israel','israeli'],
+ palestine:['palestine','palestinian','palestina'],
+ palestina:['palestine','palestinian','palestina'],
+ america:['america','american','amerika'],
+ amerika:['america','american','amerika'],
+ china:['china','chinese','tiongkok','cina'],
+ tiongkok:['china','chinese','tiongkok','cina'],
+ iran:['iran','iranian'],
+ yemen:['yemen','yemeni','yaman'],
+ yaman:['yemen','yemeni','yaman'],
+ indonesia:['indonesia','indonesian']
+};
 function expandNewsTerms(query){
- const qn=normalize(query), qTokens=qn.split(' ').filter(Boolean);
- const expanded=new Set([qn,...qTokens]);
- for(const group of NEWS_SYNONYM_GROUPS){
-  const related=group.some(alias=>{
-   if(alias.includes(' ')) return qn.includes(alias);
-   return qTokens.some(token=>token===alias || (token.length>5 && alias.length>5 && (token.startsWith(alias)||alias.startsWith(token))));
-  });
-  if(related) for(const alias of group) expanded.add(alias);
- }
- // Handle common English plurals and Indonesian/English spelling variants.
- for(const token of [...expanded]){
-  if(token.endsWith('s') && token.length>4) expanded.add(token.slice(0,-1));
-  if(token.endsWith('ies') && token.length>5) expanded.add(token.slice(0,-3)+'y');
- }
- return [...expanded].filter(term=>term.length>2).sort((a,b)=>b.length-a.length);
+ const tokens=normalize(query).split(' ').filter(Boolean);
+ return tokens.map(token=>new Set(DIRECT_NEWS_ALIASES[token]||[token]));
 }
-function newsTermMatches(text, terms){
- const padded=' '+text+' ';
- const tokens=new Set(text.split(' ').filter(Boolean));
- return terms.filter(term=>{
-  if(term.includes(' ')) return padded.includes(' '+term+' ');
-  if(tokens.has(term)) return true;
-  // Allow safe morphological variants (e.g. Russian/Russia, students/student)
-  // without matching arbitrary short fragments.
-  if(term.length>=6){
-   for(const token of tokens){
-    if(token.length>=6 && (token.startsWith(term) || term.startsWith(token))) return true;
-   }
-  }
-  return false;
- });
+function titleMatchesQuery(title, termGroups){
+ const titleTokens=new Set(normalize(title).split(' ').filter(Boolean));
+ // Every meaningful query word/concept must appear in the headline, using
+ // only direct language equivalents. Descriptions alone cannot qualify a story.
+ return termGroups.length>0 && termGroups.every(group=>
+  [...group].some(term=>titleTokens.has(term))
+ );
+}
+function scoreNewsTitle(title, termGroups){
+ const titleTokens=new Set(normalize(title).split(' ').filter(Boolean));
+ return termGroups.reduce((score,group)=>score+([...group].some(term=>titleTokens.has(term))?10:0),0);
 }
  // Official Multi-Publisher RSS feeds. GitHub Pages cannot read cross-origin XML directly,
  // so try two public RSS/CORS gateways and report failures transparently.
@@ -122,8 +128,7 @@ function newsTermMatches(text, terms){
   ['Kumparan','https://kumparan.com/feed'],
   ['CNA Indonesia','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml']
  ];
- const terms=expandNewsTerms(q);
- const originalTerms=normalize(q).split(' ').filter(w=>w.length>1);
+ const termGroups=expandNewsTerms(q);
  let fetched=0, failed=0, matched=0, gateway='';
  const all=[], errors=[];
  async function fetchWithTimeout(url,ms){
@@ -135,11 +140,11 @@ function newsTermMatches(text, terms){
  async function getFeed(feed){
   // Reuse recent RSS responses after refresh/search to avoid downloading unchanged feeds.
   const cacheKey='indodata-rss-v332:'+feed;
-  try{const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');if(cached&&Date.now()-cached.time<5*60*1000&&Array.isArray(cached.items))return cached.items}catch{}
+  try{const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');if(cached&&Date.now()-cached.time<15*60*1000&&Array.isArray(cached.items))return cached.items}catch{}
   // First gateway returns parsed JSON; second returns raw XML for browser parsing.
   const u1='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
   try{
-   const r=await fetchWithTimeout(u1,8000);
+   const r=await fetchWithTimeout(u1,5000);
    if(!r.ok)throw Error('rss2json HTTP '+r.status);
    const d=await r.json();
    if(d.status!=='ok')throw Error(d.message||'rss2json error');
@@ -149,7 +154,7 @@ function newsTermMatches(text, terms){
    return items;
   }catch(first){
    const u2='https://api.allorigins.win/raw?url='+encodeURIComponent(feed);
-   const r=await fetchWithTimeout(u2,6000);
+   const r=await fetchWithTimeout(u2,4000);
    if(!r.ok)throw Error('rss2json: '+first.message+'; AllOrigins HTTP '+r.status);
    const xml=await r.text();
    const doc=new DOMParser().parseFromString(xml,'text/xml');
@@ -176,20 +181,15 @@ function newsTermMatches(text, terms){
     const items=await getFeed(feed);
     fetched+=items.length;
     for(const item of items){
-     const title=normalize(item.title||'');
-     const body=normalize((item.description||'')+' '+(item.content||''));
-     const hay=title+' '+body;
-     const hits=newsTermMatches(hay,terms);
-     const titleHits=newsTermMatches(title,terms);
-     const exactHits=newsTermMatches(hay,originalTerms);
-     if(!terms.length||hits.length){
-      all.push({...item,_feedName:name,_score:hits.length*3+titleHits.length*8+exactHits.length*12});
+     const title=item.title||'';
+     if(titleMatchesQuery(title,termGroups)){
+      all.push({...item,_feedName:name,_score:scoreNewsTitle(title,termGroups)});
      }
     }
    }catch(err){failed++;errors.push(name+': '+err.message);console.warn('News RSS failed:',name,err)}
   }
  }
- await Promise.all(Array.from({length:Math.min(6,feeds.length)},()=>feedWorker()));
+ await Promise.all(Array.from({length:Math.min(10,feeds.length)},()=>feedWorker()));
  const seen=new Set();
  const unique=all.filter(item=>{
   const key=(item.link||'').trim()||normalize(item.title);
@@ -214,7 +214,7 @@ function newsTermMatches(text, terms){
  }else if(matched===0){
   diagnostic.textContent='BERITA RSS V'+APP_VERSION+': '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'" maupun istilah terkait otomatis. Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
  }else{
-  diagnostic.textContent='BERITA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok (termasuk sinonim/terjemahan);  '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
+  diagnostic.textContent='BERITA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok berdasarkan judul (termasuk terjemahan langsung);  '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
  }
  $('results').prepend(diagnostic);
  if(fetched===0)throw Error('Tidak ada feed berita yang berhasil diakses melalui gateway RSS. Lihat pesan diagnostik di bagian hasil.');
