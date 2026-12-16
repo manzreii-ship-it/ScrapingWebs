@@ -1,22 +1,19 @@
-# IndoData Collector — Static Direct Search V1
+# IndoData Collector V2 — Excel + ANTARA RSS
 
-Versi ini cocok untuk GitHub Pages: frontend statis, tanpa FastAPI, database, server, atau penyimpanan permanen.
+Static GitHub Pages app. No backend, database, or permanent result storage.
 
-## Deploy GitHub Pages
-1. Upload seluruh isi folder ini ke root repository GitHub (bukan ZIP).
-2. Buka repository → Settings → Pages.
-3. Pada Build and deployment pilih **Deploy from a branch**.
-4. Branch `main`, folder `/(root)`, lalu Save.
-5. Tunggu proses deployment dan buka URL Pages yang diberikan GitHub.
+## Features
+- Search Crossref and OpenAlex public scholarly metadata APIs.
+- Search latest ANTARA News RSS feed and filter feed items by keyword.
+- Deduplicate results in browser memory.
+- Export current search results to `.xlsx` (SheetJS CDN); CSV fallback if the spreadsheet library cannot load.
+- Stop prevents further result insertion; in-flight network calls may still finish.
 
-## Sumber aktif
-- Crossref Works API
-- OpenAlex Works API
+## Deploy
+Upload the contents of this folder to the repository root. Keep `index.html` at root, then GitHub repository Settings → Pages → Deploy from a branch → `main` → `/(root)`.
 
-Hasil muncul per sumber saat respons diterima. Dedup dilakukan di memori browser selama pencarian. Tidak ada data yang disimpan.
-
-## Batasan
-- GARUDA dan berita RSS belum diaktifkan karena browser dapat memblokir permintaan lintas domain (CORS); GitHub Pages tidak menyediakan backend proxy.
-- Crossref/OpenAlex menyediakan metadata, bukan jaminan akses full-text.
-- Ketersediaan API dan hasil pencarian bergantung pada layanan eksternal dan koneksi pengguna.
-- Ini bukan scraper yang mengakses atau melewati halaman yang dibatasi; hanya memakai API publik.
+## Important limitations
+- ANTARA RSS uses its official feed `https://www.antaranews.com/rss/terkini.xml` through the public rss2json conversion endpoint because a static browser app cannot assume cross-origin RSS access. The converter is third-party and may rate-limit or fail. If it fails, the news source shows an error; no results are fabricated.
+- News keyword filtering is applied to the latest items exposed by the RSS feed, not a full historical news archive. A keyword may return zero matches if absent from the current feed window.
+- Excel export requires internet access to load SheetJS from jsDelivr. If unavailable, the app downloads CSV instead.
+- Results exist only in page memory and are not stored permanently.

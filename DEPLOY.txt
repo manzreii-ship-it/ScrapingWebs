@@ -1,0 +1,1 @@
+Upload all contents to repository root, replacing previous V1 files. Keep index.html at root. Then Settings > Pages > Deploy from a branch > main > /(root) > Save.
