@@ -1,4 +1,4 @@
-const APP_VERSION='3.2.1';
+const APP_VERSION='3.3.2';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
@@ -90,7 +90,7 @@ function newsTermMatches(text, terms){
   return false;
  });
 }
- // Official ANTARA RSS feeds. GitHub Pages cannot read cross-origin XML directly,
+ // Official Multi-Publisher RSS feeds. GitHub Pages cannot read cross-origin XML directly,
  // so try two public RSS/CORS gateways and report failures transparently.
  const feeds=[
   // ANTARA official RSS category feeds
@@ -126,31 +126,44 @@ function newsTermMatches(text, terms){
  const originalTerms=normalize(q).split(' ').filter(w=>w.length>1);
  let fetched=0, failed=0, matched=0, gateway='';
  const all=[], errors=[];
+ async function fetchWithTimeout(url,ms){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),ms);
+  try{return await fetch(url,{cache:'no-store',signal:controller.signal})}
+  finally{clearTimeout(timer)}
+ }
  async function getFeed(feed){
+  // Reuse recent RSS responses after refresh/search to avoid downloading unchanged feeds.
+  const cacheKey='indodata-rss-v332:'+feed;
+  try{const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');if(cached&&Date.now()-cached.time<5*60*1000&&Array.isArray(cached.items))return cached.items}catch{}
   // First gateway returns parsed JSON; second returns raw XML for browser parsing.
   const u1='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
   try{
-   const r=await fetch(u1,{cache:'no-store'});
+   const r=await fetchWithTimeout(u1,8000);
    if(!r.ok)throw Error('rss2json HTTP '+r.status);
    const d=await r.json();
    if(d.status!=='ok')throw Error(d.message||'rss2json error');
    gateway='rss2json';
-   return (d.items||[]).map(x=>({title:x.title,link:x.link,pubDate:x.pubDate,description:x.description,content:x.content}));
+   const items=(d.items||[]).map(x=>({title:x.title,link:x.link,pubDate:x.pubDate,description:x.description,content:x.content}));
+   try{sessionStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),items}))}catch{}
+   return items;
   }catch(first){
    const u2='https://api.allorigins.win/raw?url='+encodeURIComponent(feed);
-   const r=await fetch(u2,{cache:'no-store'});
+   const r=await fetchWithTimeout(u2,6000);
    if(!r.ok)throw Error('rss2json: '+first.message+'; AllOrigins HTTP '+r.status);
    const xml=await r.text();
    const doc=new DOMParser().parseFromString(xml,'text/xml');
    if(doc.querySelector('parsererror'))throw Error('RSS XML tidak valid');
    gateway='AllOrigins';
-   return [...doc.querySelectorAll('item')].map(x=>({
+   const items=[...doc.querySelectorAll('item')].map(x=>({
     title:x.querySelector('title')?.textContent||'',
     link:x.querySelector('link')?.textContent||'',
     pubDate:x.querySelector('pubDate')?.textContent||'',
     description:x.querySelector('description')?.textContent||'',
     content:x.getElementsByTagName('content:encoded')[0]?.textContent||''
    }));
+   try{sessionStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),items}))}catch{}
+   return items;
   }
  }
  // A small worker pool avoids opening every RSS/CORS request simultaneously.
@@ -176,7 +189,7 @@ function newsTermMatches(text, terms){
    }catch(err){failed++;errors.push(name+': '+err.message);console.warn('News RSS failed:',name,err)}
   }
  }
- await Promise.all(Array.from({length:Math.min(4,feeds.length)},()=>feedWorker()));
+ await Promise.all(Array.from({length:Math.min(6,feeds.length)},()=>feedWorker()));
  const seen=new Set();
  const unique=all.filter(item=>{
   const key=(item.link||'').trim()||normalize(item.title);
@@ -187,7 +200,7 @@ function newsTermMatches(text, terms){
  matched=unique.length;
  for(const item of unique.slice(0,n)){
   if(stopped)return;
-  add({source:item._feedName||'ANTARA RSS',title:item.title||'Tanpa judul',
+  add({source:item._feedName||'Multi-Publisher RSS',title:item.title||'Tanpa judul',
    url:item.link||'https://www.antaranews.com/',year:item.pubDate||'',
    summary:(item.description||item.content||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,900),
    doi:'',authors:'',journal:'ANTARA News'});
@@ -213,10 +226,10 @@ async function runJob(id,label,fn,q,n){
  finally{active--;finished++;updateCounts()}
 }
 $('form').addEventListener('submit',async e=>{
- e.preventDefault();stopped=false;records=[];finished=0;active=0;$('results').innerHTML='';$('total').textContent='0';$('done').textContent='0/3';$('active').textContent='0';$('export').disabled=true;$('go').disabled=true;$('stop').disabled=false;$('status').textContent='Mencari Crossref, OpenAlex, dan ANTARA RSS…';
+ e.preventDefault();stopped=false;records=[];finished=0;active=0;$('results').innerHTML='';$('total').textContent='0';$('done').textContent='0/3';$('active').textContent='0';$('export').disabled=true;$('go').disabled=true;$('stop').disabled=false;$('status').textContent='Mencari Crossref, OpenAlex, dan Multi-Publisher RSS…';
  for(const id of ['s-crossref','s-openalex','s-news'])setSource(id,'','MENUNGGU');
  const q=$('q').value.trim(),n=Number($('limit').value);
- await Promise.all([runJob('s-crossref','Crossref',crossref,q,n),runJob('s-openalex','OpenAlex',openalex,q,n),runJob('s-news','ANTARA RSS',newsRss,q,n)]);
+ await Promise.all([runJob('s-crossref','Crossref',crossref,q,n),runJob('s-openalex','OpenAlex',openalex,q,n),runJob('s-news','Multi-Publisher RSS',newsRss,q,n)]);
  $('go').disabled=false;$('stop').disabled=true;$('status').textContent=stopped?'Pencarian dihentikan.':'Pencarian selesai.';
 });
 $('stop').addEventListener('click',()=>{stopped=true;$('stop').disabled=true;$('status').textContent='Menghentikan penambahan hasil…'});
