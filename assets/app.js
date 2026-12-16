@@ -1,9 +1,32 @@
-const APP_VERSION='3.5.0';
+const APP_VERSION='3.6.0';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
 function setSource(id,state,label){const e=$(id);e.className=state;e.querySelector('i').textContent=label}
 function normalize(s){return (s||'').toLowerCase().replace(/https?:\/\/doi.org\//g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+const QUERY_ALIASES={
+ conflict:['conflict','conflicts','konflik'], konflik:['conflict','conflicts','konflik'],
+ russia:['russia','russian','rusia'], russian:['russia','russian','rusia'], rusia:['russia','russian','rusia'],
+ ukraine:['ukraine','ukrainian','ukraina'], ukraina:['ukraine','ukrainian','ukraina'],
+ war:['war','wars','perang'], perang:['war','wars','perang'],
+ education:['education','educational','pendidikan'], pendidikan:['education','educational','pendidikan'],
+ economy:['economy','economic','ekonomi','perekonomian'], ekonomi:['economy','economic','ekonomi','perekonomian'],
+ health:['health','healthy','kesehatan'], kesehatan:['health','healthy','kesehatan'],
+ climate:['climate','iklim'], iklim:['climate','iklim'],
+ environment:['environment','environmental','lingkungan'], lingkungan:['environment','environmental','lingkungan'],
+ technology:['technology','technological','teknologi'], teknologi:['technology','technological','teknologi'],
+ politics:['politics','political','politik'], politik:['politics','political','politik'],
+ school:['school','schools','sekolah'], sekolah:['school','schools','sekolah'],
+ flood:['flood','floods','flooding','banjir'], banjir:['flood','floods','flooding','banjir']
+};
+function matchesQueryText(q,title,abstract=''){
+ const groups=normalize(q).split(' ').filter(Boolean).map(t=>new Set(QUERY_ALIASES[t]||[t]));
+ const haystack=new Set(normalize((title||'')+' '+(abstract||'')).split(' ').filter(Boolean));
+ return groups.length>0 && groups.every(group=>[...group].some(term=>haystack.has(term)));
+}
+function addDiagnostic(message){
+ const d=document.createElement('div');d.className='notice';d.style.cssText='margin:14px 0;padding:14px;border:1px solid #344255;border-radius:12px;line-height:1.6';d.textContent=message;$('results').prepend(d);
+}
 function add(x){
  const key=normalize(x.doi)||normalize(x.url)||normalize(x.title);
  if(!key||records.some(r=>r._key===key))return;
@@ -17,19 +40,35 @@ function add(x){
 }
 function updateCounts(){ $('done').textContent=finished+'/3'; $('active').textContent=active; }
 async function crossref(q,n){
- const u='https://api.crossref.org/works?query='+encodeURIComponent(q)+'&rows='+n+'&select=title,URL,DOI,published,abstract,author,container-title';
+ const requestCount=Math.min(100,Math.max(n*5,n));
+ const u='https://api.crossref.org/works?query='+encodeURIComponent(q)+'&rows='+requestCount+'&select=title,URL,DOI,published,abstract,author,container-title';
  const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();
- for(const x of j.message.items||[]){if(stopped)return;const title=x.title?.[0],url=x.URL||(x.DOI?'https://doi.org/'+x.DOI:'');if(!title||!url)continue;
- add({source:'Crossref',title,url,doi:x.DOI||'',year:x.published?.['date-parts']?.[0]?.join('-')||'',authors:(x.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(' ')).join('; '),journal:x['container-title']?.[0]||'',abstract:(x.abstract||'').replace(/<[^>]*>/g,' ').slice(0,900)});
+ let received=0,matched=0,shown=0;
+ for(const x of j.message.items||[]){
+  if(stopped)return;received++;
+  const title=x.title?.[0],abstract=(x.abstract||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+  if(!title||!matchesQueryText(q,title,abstract))continue;
+  const url=x.URL||(x.DOI?'https://doi.org/'+x.DOI:'');if(!url)continue;
+  matched++;if(shown>=n)continue;shown++;
+  add({source:'Crossref',title,url,doi:x.DOI||'',year:x.published?.['date-parts']?.[0]?.join('-')||'',authors:(x.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(' ')).join('; '),journal:x['container-title']?.[0]||'',abstract:abstract.slice(0,900)});
  }
+ addDiagnostic('CROSSREF: '+received+' metadata diterima; '+matched+' relevan dengan kata kunci "'+q+'"; '+shown+' ditampilkan. Hasil yang tidak cocok disaring.');
 }
 async function openalex(q,n){
- const u='https://api.openalex.org/works?search='+encodeURIComponent(q)+'&per-page='+n;
+ const requestCount=Math.min(100,Math.max(n*5,n));
+ const u='https://api.openalex.org/works?search='+encodeURIComponent(q)+'&per-page='+requestCount;
  const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();
- for(const x of j.results||[]){if(stopped)return;const url=x.primary_location?.landing_page_url||x.doi||x.id;if(!x.title||!url)continue;
- const inv=x.abstract_inverted_index;let abstract='';if(inv){const words=[];for(const [w,positions] of Object.entries(inv))for(const pos of positions)words[pos]=w;abstract=words.filter(Boolean).join(' ').slice(0,900)}
- add({source:'OpenAlex',title:x.title,url,doi:(x.doi||'').replace('https://doi.org/',''),year:x.publication_year||'',authors:(x.authorships||[]).map(a=>a.author?.display_name).filter(Boolean).join('; '),journal:x.primary_location?.source?.display_name||'',abstract});
+ let received=0,matched=0,shown=0;
+ for(const x of j.results||[]){
+  if(stopped)return;received++;
+  const inv=x.abstract_inverted_index;let abstract='';
+  if(inv){const words=[];for(const [w,positions] of Object.entries(inv))for(const pos of positions)words[pos]=w;abstract=words.filter(Boolean).join(' ')}
+  if(!x.title||!matchesQueryText(q,x.title,abstract))continue;
+  const url=x.primary_location?.landing_page_url||x.doi||x.id;if(!url)continue;
+  matched++;if(shown>=n)continue;shown++;
+  add({source:'OpenAlex',title:x.title,url,doi:(x.doi||'').replace('https://doi.org/',''),year:x.publication_year||'',authors:(x.authorships||[]).map(a=>a.author?.display_name).filter(Boolean).join('; '),journal:x.primary_location?.source?.display_name||'',abstract:abstract.slice(0,900)});
  }
+ addDiagnostic('OPENALEX: '+received+' metadata diterima; '+matched+' relevan dengan kata kunci "'+q+'"; '+shown+' ditampilkan. Hasil yang tidak cocok disaring.');
 }
 async function newsRss(q,n){
 // Strict bilingual matching: expand only direct translations/inflections.
@@ -178,7 +217,7 @@ function scoreNewsTitle(title, termGroups){
  }
  async function getFeed(feed){
   // Cache feed snapshots locally so repeated searches do not redownload unchanged RSS.
-  const cacheKey='indodata-rss-v350:'+feed;
+  const cacheKey='indodata-rss-v360:'+feed;
   try{const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');if(cached&&Date.now()-cached.time<15*60*1000&&Array.isArray(cached.items))return cached.items}catch{}
   const parseXmlItems=xml=>{
    const doc=new DOMParser().parseFromString(xml,'text/xml');
@@ -195,7 +234,7 @@ function scoreNewsTitle(title, termGroups){
   // this keeps every item exposed by the publisher's current RSS document.
   try{
    const u='https://api.allorigins.win/raw?url='+encodeURIComponent(feed);
-   const r=await fetchWithTimeout(u,4500);
+   const r=await fetchWithTimeout(u,3500);
    if(!r.ok)throw Error('AllOrigins HTTP '+r.status);
    const items=parseXmlItems(await r.text());
    if(!items.length)throw Error('Feed kosong atau format tidak didukung');
@@ -204,7 +243,7 @@ function scoreNewsTitle(title, termGroups){
    return items;
   }catch(primary){
    const u='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
-   const r=await fetchWithTimeout(u,3500);
+   const r=await fetchWithTimeout(u,2500);
    if(!r.ok)throw Error('AllOrigins: '+primary.message+'; rss2json HTTP '+r.status);
    const d=await r.json();
    if(d.status!=='ok')throw Error('AllOrigins: '+primary.message+'; rss2json: '+(d.message||'error'));
