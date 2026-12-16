@@ -1,0 +1,8 @@
+INDODATA COLLECTOR V3.9.0 — NEWS RESULT ALLOCATION
+
+- Increased the RSS news allocation in the global result limit from 30% to 65%.
+- With a target of 20, up to 13 relevant news items can now be displayed before scholarly results fill the remaining slots.
+- If RSS provides fewer relevant news items, Crossref/OpenAlex results fill unused slots; no news is fabricated.
+- Preserved manual search, RSS-only news retrieval, Crossref, OpenAlex, deduplication, export, and the existing UI.
+
+Note: the allocation change does not increase the historical coverage of RSS feeds. The actual news count still depends on what the configured feeds publish and what matches the query.

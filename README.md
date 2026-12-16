@@ -22,3 +22,7 @@ Upload the contents of this ZIP to the root of the GitHub Pages repository, repl
 
 ## Important limits
 This is a client-side application using public APIs, RSS publishers, and public CORS gateways. Feed availability, gateway rate limits, browser/network restrictions, API ranking, and publisher feed windows are outside the application's control. RSS is not a historical news archive. Therefore no honest audit can promise zero bugs or guarantee a fixed number of matching news items for every query. Verify the deployed build with multiple search terms and devices.
+
+
+## V3.9.0 — More news in results
+RSS news may occupy up to 65% of the global result limit (for example, up to 13 of 20). If fewer relevant RSS stories are available, scholarly results fill the remaining slots. RSS coverage is still limited to items currently published in the feeds.
