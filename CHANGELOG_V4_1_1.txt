@@ -1,0 +1,16 @@
+INDODATA COLLECTOR V4.1.1 — RSS SPEED FIX
+
+Perubahan:
+- RSS diperiksa dalam batch paralel 12 feed (sebelumnya 6).
+- Timeout gateway RSS dipangkas menjadi 5 detik (AllOrigins) dan 4,5 detik (RSS2JSON).
+- Cache RSS browser berlaku 30 menit (sebelumnya 5 menit), agar pencarian kata kunci berikutnya tidak mengunduh ulang feed yang sama.
+- Feed yang paling mungkin relevan diprioritaskan berdasarkan topik pencarian.
+- Pemeriksaan berhenti lebih awal jika kuota berita unik dan relevan tercapai.
+- Jika kuota belum tercapai, sistem tetap melanjutkan pemeriksaan feed berikutnya sampai seluruh feed diperiksa.
+- Statistik feed yang diperiksa tetap menunjukkan jumlah aktual; tidak mengklaim semua feed diperiksa jika pencarian berhenti lebih awal.
+
+Batasan:
+- RSS bergantung pada ketersediaan feed dan layanan proxy publik.
+- Pencarian yang tidak mencapai target tetap perlu memeriksa semua feed dan dapat memakan waktu.
+- Cache berlaku per browser/sessionStorage dan tidak menyimpan hasil secara permanen.
+- Tidak ada jaminan target berita jika RSS tidak menyediakan cukup berita relevan.
