@@ -1,0 +1,26 @@
+INDODATA COLLECTOR — FULL GITHUB PAGES PACKAGE
+
+CARA PAKAI:
+1. Ekstrak ZIP ini.
+2. Buka repository GitHub ScrappingWebs.
+3. Ganti isi repository dengan SELURUH isi folder hasil ekstrak.
+4. Pastikan index.html berada langsung di root repository.
+5. Buka Settings > Pages.
+6. Build and deployment: Deploy from a branch.
+7. Branch: main ; Folder: /(root) ; tekan Save.
+
+STRUKTUR WAJIB:
+index.html
+README.md
+.nojekyll
+DEPLOY_GITHUB_PAGES.txt
+assets/app.js
+assets/style.css
+
+PENTING:
+- Ini proyek frontend statis, bukan backend Python.
+- Tidak menggunakan database, server, Render, atau Hugging Face.
+- Pencarian memakai API publik Crossref dan OpenAlex langsung dari browser.
+- GARUDA dan RSS belum disertakan karena kendala CORS/browser.
+- Hasil hanya berada sementara di memori halaman; tidak disimpan permanen.
+- Jangan upload folder pembungkus ZIP; upload ISI folder ke root repository.

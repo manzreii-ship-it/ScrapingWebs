@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IndoData Collector — Direct Search</title><link rel="stylesheet" href="assets/style.css"></head>
+<body><header><b>INDODATA <span>COLLECTOR</span></b><small>DIRECT SEARCH · NO DATABASE</small></header>
+<main><section class="hero"><p class="eyebrow">LIVE RESEARCH DISCOVERY</p><h1>Cari langsung.<br><span>Lihat hasil seketika.</span></h1>
+<p class="sub">Cari metadata artikel ilmiah langsung dari layanan indeks publik. Tidak ada database atau penyimpanan hasil.</p>
+<form id="form"><input id="q" minlength="2" required placeholder="Masukkan kata kunci…"><select id="limit"><option>10</option><option selected>20</option><option>50</option></select><button id="go">CARI ↗</button></form>
+<div class="controls"><button id="stop" disabled>STOP</button><span id="status">Siap melakukan pencarian.</span></div></section>
+<section class="stats"><div><b id="total">0</b><small>HASIL UNIK</small></div><div><b id="active">0</b><small>SUMBER AKTIF</small></div><div><b id="done">0/2</b><small>SUMBER SELESAI</small></div></section>
+<section class="sources"><span id="s-crossref">CROSSREF <i>MENUNGGU</i></span><span id="s-openalex">OPENALEX <i>MENUNGGU</i></span></section>
+<div class="heading"><h2>Hasil pencarian</h2><small id="hint">Hasil akan muncul di sini.</small></div><div id="results"></div>
+<p class="notice">Catatan: ini versi static tanpa backend. GARUDA dan RSS tidak diaktifkan karena akses browser dapat dibatasi CORS. Hasil bergantung pada ketersediaan API publik.</p></main>
+<footer>IndoData Collector V1 · Hasil hanya disimpan sementara di halaman ini</footer><script src="assets/app.js"></script></body></html>
