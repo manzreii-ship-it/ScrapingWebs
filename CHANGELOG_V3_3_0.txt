@@ -1,0 +1,7 @@
+INDODATA COLLECTOR V3.3.0 — MULTI-PUBLISHER RSS
+
+- Preserves Crossref, OpenAlex, Excel export, browser-memory results, and deduplication.
+- Keeps news retrieval RSS-only; no GDELT, Google News, or search-engine scraping.
+- Adds public RSS feeds from Kompas, Detik, Tempo, CNN Indonesia, Republika, CNBC Indonesia, Kumparan, and CNA Indonesia.
+- Limits concurrent feed retrieval to four workers to reduce CORS gateway throttling.
+- Reports news feed totals and failures; RSS history remains limited to each publisher's available feed window.

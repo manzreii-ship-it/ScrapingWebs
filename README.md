@@ -1,4 +1,4 @@
-# IndoData Collector V3.2.1 — Excel + ANTARA RSS
+# IndoData Collector V3.3.0 — Excel + ANTARA RSS
 
 Static GitHub Pages app. No backend, database, or permanent result storage.
 
@@ -11,7 +11,7 @@ Static GitHub Pages app. No backend, database, or permanent result storage.
 
 ## Version verification
 - The page loads `assets/app.js?v=3.2.0` and `assets/style.css?v=3.2.0` to invalidate stale browser caches.
-- The in-page ANTARA diagnostic includes `V3.2.1` and reports the configured feed count (17). If the version marker is absent, the browser is not running this build.
+- The in-page ANTARA diagnostic includes `V3.3.0` and reports the configured feed count (17). If the version marker is absent, the browser is not running this build.
 
 ## Deploy
 Upload the contents of this folder to the repository root. Keep `index.html` at root, then GitHub repository Settings → Pages → Deploy from a branch → `main` → `/(root)`.
@@ -22,9 +22,17 @@ Upload the contents of this folder to the repository root. Keep `index.html` at 
 - Excel export requires internet access to load SheetJS from jsDelivr. If unavailable, the app downloads CSV instead.
 - Results exist only in page memory and are not stored permanently.
 
-## V3.2.1 news matching
+## V3.3.0 news matching
 - Added bidirectional Indonesian/English topic expansion for conflict, flood, economy, education, politics, disaster, health, technology, environment, crime, and transport terms.
 - ANTARA matches are ranked using exact query terms, title matches, and expanded related terms.
 
 
-V3.2.1 adds entity/topic alias expansion and safer word-variant matching. The HTML also uses a new versioned script URL (`assets/app.js?v=3.2.1`) to reduce stale browser-cache issues.
+V3.3.0 adds entity/topic alias expansion and safer word-variant matching. The HTML also uses a new versioned script URL (`assets/app.js?v=3.2.1`) to reduce stale browser-cache issues.
+
+
+## V3.3.0 multi-publisher RSS
+- Keeps RSS-only news collection and all existing scholarly sources.
+- Adds public RSS feeds from Kompas, Detik, Tempo, CNN Indonesia, Republika, CNBC Indonesia, Kumparan, and CNA Indonesia alongside ANTARA's category feeds.
+- Uses a four-worker feed queue to reduce simultaneous requests to public RSS/CORS gateways.
+- Per-feed errors remain visible in the browser console and aggregate diagnostics; feeds that are unavailable are not counted as successful.
+- RSS only exposes each publisher's recent feed window, not a complete historical archive.
