@@ -1,4 +1,4 @@
-const APP_VERSION='3.1.1';
+const APP_VERSION='3.2.0';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
@@ -32,6 +32,43 @@ async function openalex(q,n){
  }
 }
 async function newsRss(q,n){
+// Bidirectional Indonesian/English topic vocabulary. A query in either
+// language expands to related terms before matching RSS title and summary.
+const NEWS_SYNONYM_GROUPS = [
+ ['conflict','conflicts','konflik','perang','war','wars','bentrokan','clash','clashes','pertikaian','dispute','disputes','ketegangan','tension','tensions','invasi','invasion','serangan','attack','attacks','gencatan senjata','ceasefire','hostilities','permusuhan'],
+ ['banjir','flood','floods','flooding','genangan','luapan','luapan sungai','terendam','merendam','hujan deras','curah hujan','bencana hidrometeorologi'],
+ ['economy','economic','ekonomi','perekonomian','inflasi','inflation','rupiah','nilai tukar','kurs','investasi','investment','perdagangan','trade','ekspor','export','impor','import','pasar','market','harga pangan','pertumbuhan ekonomi','business','bisnis','finance','keuangan'],
+ ['school','schools','sekolah','pendidikan','education','siswa','student','students','murid','pelajar','guru','teacher','teachers','kurikulum','kampus','universitas','university','kuliah','mahasiswa'],
+ ['politics','political','politik','pemilu','election','elections','pilpres','pemilihan','partai','parlemen','presiden','pemerintah','government'],
+ ['earthquake','gempa','gempa bumi','seismik','tsunami'],
+ ['fire','fires','kebakaran','terbakar','pemadam'],
+ ['health','kesehatan','rumah sakit','hospital','dokter','medical','medis','penyakit','wabah','virus'],
+ ['technology','teknologi','digital','artificial intelligence','kecerdasan buatan','ai','siber','cyber','internet'],
+ ['environment','lingkungan','iklim','climate','polusi','pencemaran','hutan','deforestasi','sampah'],
+ ['crime','kriminal','kriminalitas','kejahatan','polisi','penangkapan','tersangka','korupsi','corruption'],
+ ['transport','transportasi','lalu lintas','kemacetan','traffic','kecelakaan','accident','mudik','kereta','pesawat']
+].map(group=>group.map(normalize));
+function expandNewsTerms(query){
+ const qn=normalize(query), qTokens=qn.split(' ').filter(Boolean);
+ const expanded=new Set([qn,...qTokens]);
+ for(const group of NEWS_SYNONYM_GROUPS){
+  const related=group.some(alias=>{
+   if(alias.includes(' ')) return qn.includes(alias);
+   return qTokens.some(token=>token===alias || (token.length>5 && alias.length>5 && (token.startsWith(alias)||alias.startsWith(token))));
+  });
+  if(related) for(const alias of group) expanded.add(alias);
+ }
+ // Handle common English plurals and Indonesian/English spelling variants.
+ for(const token of [...expanded]){
+  if(token.endsWith('s') && token.length>4) expanded.add(token.slice(0,-1));
+  if(token.endsWith('ies') && token.length>5) expanded.add(token.slice(0,-3)+'y');
+ }
+ return [...expanded].filter(term=>term.length>2).sort((a,b)=>b.length-a.length);
+}
+function newsTermMatches(text, terms){
+ const padded=' '+text+' ';
+ return terms.filter(term=>term.includes(' ')?padded.includes(' '+term+' '):padded.includes(' '+term+' '));
+}
  // Official ANTARA RSS feeds. GitHub Pages cannot read cross-origin XML directly,
  // so try two public RSS/CORS gateways and report failures transparently.
  const feeds=[
@@ -53,7 +90,8 @@ async function newsRss(q,n){
   ['ANTARA Lifestyle','https://www.antaranews.com/rss/lifestyle.xml'],
   ['ANTARA Hiburan','https://www.antaranews.com/rss/hiburan.xml']
  ];
- const terms=normalize(q).split(' ').filter(w=>w.length>1);
+ const terms=expandNewsTerms(q);
+ const originalTerms=normalize(q).split(' ').filter(w=>w.length>1);
  let fetched=0, failed=0, matched=0, gateway='';
  const all=[], errors=[];
  async function getFeed(feed){
@@ -93,9 +131,13 @@ async function newsRss(q,n){
     const hay=title+' '+body;
     // Search is tolerant: a story matches when at least one meaningful token
     // occurs; ranking favors stories containing more of the user's terms.
-    const hits=terms.filter(t=>hay.includes(t));
+    const hits=newsTermMatches(hay,terms);
+    const titleHits=newsTermMatches(title,terms);
+    // Keep relevance broad enough for translated/synonymous terms, but rank
+    // exact user terms and title matches above secondary vocabulary matches.
+    const exactHits=newsTermMatches(hay,originalTerms);
     if(!terms.length||hits.length){
-     all.push({...item,_feedName:name,_score:hits.length*10+(terms.some(t=>title.includes(t))?5:0)});
+     all.push({...item,_feedName:name,_score:hits.length*3+titleHits.length*8+exactHits.length*12});
     }
    }
   }catch(err){failed++;errors.push(name+': '+err.message);console.warn('ANTARA RSS failed:',name,err)}
@@ -122,9 +164,9 @@ async function newsRss(q,n){
   diagnostic.textContent='ANTARA RSS V'+APP_VERSION+': tidak ada item yang berhasil diterima. '+failed+'/'+feeds.length+' feed gagal. Kemungkinan gateway RSS/CORS dibatasi atau jaringan tidak dapat mengaksesnya. Coba lagi nanti.';
   if(errors.length)diagnostic.title=errors.slice(0,5).join(' | ');
  }else if(matched===0){
-  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+': '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'". Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
+  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+': '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'" maupun istilah terkait otomatis. Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
  }else{
-  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok; '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
+  diagnostic.textContent='ANTARA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok (termasuk sinonim/terjemahan);  '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
  }
  $('results').prepend(diagnostic);
  if(fetched===0)throw Error('ANTARA RSS tidak menerima data dari gateway. Lihat pesan diagnostik di bagian hasil.');
