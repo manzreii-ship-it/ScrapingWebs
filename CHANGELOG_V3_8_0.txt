@@ -1,0 +1,8 @@
+INDODATA COLLECTOR V3.8.0 — CONTEXT-AWARE SEMANTIC SEARCH
+
+- Conflict/konflik expands to related concepts: war/perang, armed and military conflict, Russia-Ukraine war, Israel-Gaza/Palestine/Hamas conflict, invasion, hostilities, clashes, geopolitical tension, and ceasefire.
+- Crossref and OpenAlex search several query variants in parallel, then apply the same semantic relevance filter.
+- RSS evaluates title and feed description against the expanded topic vocabulary; unrelated items mentioning a country or brand without conflict context are not accepted.
+- Duplicate scholarly results returned by multiple query variants are removed before rendering.
+- Existing 58-feed RSS-only architecture, manual search, global result cap, separate news/paper sections, Stop, cache, and Excel export are preserved.
+- Static syntax and local semantic matching tests are required; live API/feed availability remains dependent on public services and browser CORS gateways.
