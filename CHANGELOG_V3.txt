@@ -1,0 +1,13 @@
+V3 NEWS FIX
+- Replaced single ANTARA terkini feed with 10 official category feeds.
+- Checks latest, economy, metro, world, technology, law, politics, humanities, Warta Bumi, and Top News.
+- Deduplicates news by canonical link.
+- Displays fetched item count, matched count, displayed count, and failed feed count.
+- Requires all meaningful keyword tokens to match title/description/content.
+- Keeps Excel export and Crossref/OpenAlex behavior unchanged.
+
+LIMITATION
+RSS category feeds expose a limited recent window, not a complete historical news search.
+A public RSS-to-JSON converter is still required for a static browser-only GitHub Pages app;
+it may rate-limit or become unavailable. The app now reports this instead of silently
+marking an empty news result as a successful search.
