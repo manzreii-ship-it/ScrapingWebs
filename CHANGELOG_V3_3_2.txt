@@ -1,0 +1,7 @@
+INDODATA COLLECTOR V3.3.2 — RSS SPEED & CACHE FIX
+
+- Fixed asset cache-busting version so browsers request the updated app.js and style.css.
+- Increased RSS worker pool from four to six, with explicit per-gateway timeouts.
+- Added five-minute session cache for successful RSS responses to speed up repeated searches and refreshes.
+- Preserved all 26 RSS feeds, Crossref, OpenAlex, deduplication, and Excel export.
+- Failed feeds remain visible in diagnostics; external gateway limits can still affect availability.
