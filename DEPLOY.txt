@@ -1,6 +1,6 @@
-DEPLOY V3.5.0
 1. Extract this ZIP.
-2. Upload all files and folders to the root of the ScrapingWeb GitHub repository, replacing older versions.
-3. Confirm index.html is in the repository root.
-4. GitHub repository Settings > Pages: deploy from branch main, folder /(root).
-5. Wait for GitHub Pages deployment, then refresh the site.
+2. Upload all extracted contents to the ROOT of the GitHub Pages repository.
+3. Replace index.html and the entire assets folder; do not upload the ZIP itself as the website.
+4. Wait for the GitHub Pages deployment to finish.
+5. On Android Chrome, open the site and do a hard refresh (or open an Incognito tab once).
+6. Test several different keywords. The selected 10/20/50 is the GLOBAL maximum across news + scholarly records.

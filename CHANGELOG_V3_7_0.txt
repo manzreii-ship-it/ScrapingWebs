@@ -1,0 +1,11 @@
+INDODATA COLLECTOR V3.7.0
+
+- Target selected by the user is now a single global maximum across all result categories.
+- News and scholarly records render in separate sections.
+- RSS matches both headline and summary/description with direct Indonesian-English aliases.
+- RSS fetching uses a 16-worker pool, gateway timeouts, fallback, and 5-minute session cache.
+- Search run IDs prevent late responses from an older search being rendered in a newer search.
+- Stop aborts in-flight requests.
+- Deduplication uses DOI or normalized URL/title.
+- Excel export includes category.
+- GitHub Pages cache-busting version updated.
