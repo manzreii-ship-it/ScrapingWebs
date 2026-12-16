@@ -1,0 +1,12 @@
+INDODATA COLLECTOR V4.0.0 — RSS & CATEGORY QUOTA AUDIT
+
+- Removed the global combined cap: RSS news and scholarly records now each have an independent selected limit.
+- Expanded the RSS inventory from 58 to 71 unique URLs.
+- Added Conflict, MBG and Papua semantic aliases and reduced false-positive generic “conflict” matches.
+- Added GUID-aware URL normalization and near-identical headline deduplication.
+- Added feed-level dashboard counts and an expandable per-feed success/failure report.
+- Preserved manual search, STOP, Excel export, RSS-only news retrieval, Crossref and OpenAlex.
+
+Validation: JS syntax passed; keyword smoke tests 6/6 passed; 71 unique feed URLs inventoried. Live feed endpoint validation could not be performed in the build environment due unavailable outbound DNS/network. Runtime feed statuses are therefore determined in the deployed browser, not assumed.
+
+Scope note: current code has no separate journal catalog search; Crossref/OpenAlex provide scholarly work records with journal metadata.

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>IndoData Collector — Direct Search V3.8.0</title>
-<link rel="stylesheet" href="assets/style.css?v=3.8.0">
+<title>IndoData Collector — Direct Search V4.0.0</title>
+<link rel="stylesheet" href="assets/style.css?v=4.0.0">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script></head>
 <body><header><b>INDODATA <span>COLLECTOR</span></b><small>DIRECT SEARCH · NO DATABASE</small></header>
 <main><section class="hero"><p class="eyebrow">LIVE RESEARCH DISCOVERY</p><h1>Cari langsung.<br><span>Lihat hasil seketika.</span></h1>
@@ -9,7 +9,8 @@
 <form id="form"><input id="q" minlength="2" required placeholder="Masukkan kata kunci…"><select id="limit"><option>10</option><option selected>20</option><option>50</option></select><button id="go">CARI ↗</button></form>
 <div class="controls"><button id="stop" disabled>STOP</button><button id="export" disabled>EXPORT EXCEL ↓</button><span id="status">Siap melakukan pencarian.</span></div></section>
 <section class="stats"><div><b id="total">0</b><small>HASIL UNIK</small></div><div><b id="active">0</b><small>SUMBER AKTIF</small></div><div><b id="done">0/3</b><small>SUMBER SELESAI</small></div></section>
+<section class="stats audit-stats"><div><b id="rss-checked">0</b><small>FEED DIPERIKSA</small></div><div><b id="rss-ok">0</b><small>FEED BERHASIL</small></div><div><b id="rss-failed">0</b><small>FEED GAGAL</small></div><div><b id="rss-relevant">0</b><small>BERITA RELEVAN</small></div><div><b id="rss-duplicates">0</b><small>DUPLIKAT</small></div></section>
 <section class="sources"><span id="s-crossref">CROSSREF <i>MENUNGGU</i></span><span id="s-openalex">OPENALEX <i>MENUNGGU</i></span><span id="s-news">BERITA RSS MULTI-SUMBER <i>MENUNGGU</i></span></section>
 <div class="heading"><h2>Hasil pencarian</h2><small id="hint">Hasil akan muncul di sini.</small></div><div id="results"></div>
-<p class="notice">Berita diambil dari RSS ANTARA dan beberapa media Indonesia (Kompas, Detik, Tempo, CNN Indonesia, Republika, CNBC Indonesia, Kumparan, dan CNA Indonesia) melalui layanan konversi RSS publik agar dapat dibaca dari browser statis. Hasil hanya mencakup item terbaru yang tersedia pada feed, bukan arsip lengkap. Sumber ilmiah: Crossref dan OpenAlex.</p></main>
-<footer>IndoData Collector V3.8.0 · Tanpa database · Tidak menyimpan hasil permanen</footer><script src="assets/app.js?v=3.8.0"></script></body></html>
+<p class="notice">Berita diambil hanya dari RSS publisher dan beberapa media Indonesia (Kompas, Detik, Tempo, CNN Indonesia, Republika, CNBC Indonesia, Kumparan, dan CNA Indonesia) melalui layanan konversi RSS publik agar dapat dibaca dari browser statis. Hasil hanya mencakup item terbaru yang tersedia pada feed, bukan arsip lengkap. Sumber ilmiah: Crossref dan OpenAlex.</p></main>
+<footer>IndoData Collector V4.0.0 · Tanpa database · Tidak menyimpan hasil permanen</footer><script src="assets/app.js?v=4.0.0"></script></body></html>
