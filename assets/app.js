@@ -1,4 +1,4 @@
-const APP_VERSION='3.2.0';
+const APP_VERSION='3.2.1';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
@@ -46,7 +46,16 @@ const NEWS_SYNONYM_GROUPS = [
  ['technology','teknologi','digital','artificial intelligence','kecerdasan buatan','ai','siber','cyber','internet'],
  ['environment','lingkungan','iklim','climate','polusi','pencemaran','hutan','deforestasi','sampah'],
  ['crime','kriminal','kriminalitas','kejahatan','polisi','penangkapan','tersangka','korupsi','corruption'],
- ['transport','transportasi','lalu lintas','kemacetan','traffic','kecelakaan','accident','mudik','kereta','pesawat']
+ ['transport','transportasi','lalu lintas','kemacetan','traffic','kecelakaan','accident','mudik','kereta','pesawat'],
+ // Geopolitical/entity topics: queries like Russia/Rusia should also find
+ // relevant stories that refer to the country through its leaders or cities.
+ ['rusia','russia','russian','russians','moskow','moskwa','moscow','kremlin','putin','ukraina','ukraine','ukrainian','kyiv','kiev'],
+ ['israel','israeli','palestina','palestine','palestinian','gaza','hamas','tepi barat','west bank'],
+ ['amerika','amerika serikat','united states','us','usa','america','american','washington','white house','trump'],
+ ['china','tiongkok','beijing','cina','chinese','xi jinping'],
+ ['iran','iranian','teheran','tehran'],
+ ['yaman','yemen','houthi','houthi rebels','laut merah','red sea'],
+ ['indonesia','indonesian','jakarta','nusantara','pemerintah indonesia']
 ].map(group=>group.map(normalize));
 function expandNewsTerms(query){
  const qn=normalize(query), qTokens=qn.split(' ').filter(Boolean);
@@ -67,7 +76,19 @@ function expandNewsTerms(query){
 }
 function newsTermMatches(text, terms){
  const padded=' '+text+' ';
- return terms.filter(term=>term.includes(' ')?padded.includes(' '+term+' '):padded.includes(' '+term+' '));
+ const tokens=new Set(text.split(' ').filter(Boolean));
+ return terms.filter(term=>{
+  if(term.includes(' ')) return padded.includes(' '+term+' ');
+  if(tokens.has(term)) return true;
+  // Allow safe morphological variants (e.g. Russian/Russia, students/student)
+  // without matching arbitrary short fragments.
+  if(term.length>=6){
+   for(const token of tokens){
+    if(token.length>=6 && (token.startsWith(term) || term.startsWith(token))) return true;
+   }
+  }
+  return false;
+ });
 }
  // Official ANTARA RSS feeds. GitHub Pages cannot read cross-origin XML directly,
  // so try two public RSS/CORS gateways and report failures transparently.
