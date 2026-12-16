@@ -1,7 +1,61 @@
-const $=id=>document.getElementById(id);let stopped=false,seen=new Set(),count=0,finished=0;
-function source(id,state,label){const e=$(id);e.className=state;e.querySelector('i').textContent=label}
-function add(x){const key=(x.doi||x.url||x.title||'').toLowerCase();if(seen.has(key))return;seen.add(key);count++;$('total').textContent=count;const c=document.createElement('article');c.className='card';const m=document.createElement('div');m.className='meta';m.textContent=x.source+(x.year?' · '+x.year:'')+(x.doi?' · DOI '+x.doi:'');const h=document.createElement('h3');h.textContent=x.title;const p=document.createElement('p');p.textContent=x.abstract||'Metadata artikel tersedia pada sumber asli.';const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='BUKA SUMBER ASLI ↗';c.append(m,h,p,a);$('results').append(c);$('hint').textContent='Hasil ditambahkan langsung.'}
-async function crossref(q,n){const u='https://api.crossref.org/works?query='+encodeURIComponent(q)+'&rows='+n+'&select=title,URL,DOI,published,abstract';const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();for(const x of j.message.items||[]){if(stopped)return;const t=x.title?.[0],url=x.URL||(x.DOI?'https://doi.org/'+x.DOI:null);if(!t||!url)continue;add({source:'Crossref',title:t,url,doi:x.DOI||'',year:x.published?.['date-parts']?.[0]?.join('-')||'',abstract:(x.abstract||'').replace(/<[^>]*>/g,' ').slice(0,500)})}}
-async function openalex(q,n){const u='https://api.openalex.org/works?search='+encodeURIComponent(q)+'&per-page='+n;const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();for(const x of j.results||[]){if(stopped)return;const url=x.primary_location?.landing_page_url||x.doi||x.id;if(!x.title||!url)continue;add({source:'OpenAlex',title:x.title,url,doi:(x.doi||'').replace('https://doi.org/',''),year:x.publication_year||''})}}
-$('form').addEventListener('submit',async e=>{e.preventDefault();stopped=false;seen.clear();count=0;finished=0;$('results').innerHTML='';$('total').textContent='0';$('done').textContent='0/2';$('active').textContent='2';$('go').disabled=true;$('stop').disabled=false;$('status').textContent='Mencari ke Crossref dan OpenAlex…';source('s-crossref','running','MENCARI');source('s-openalex','running','MENCARI');const q=$('q').value.trim(),n=Number($('limit').value);const jobs=[['s-crossref',crossref(q,n)],['s-openalex',openalex(q,n)]];await Promise.all(jobs.map(async([id,p])=>{try{await p;source(id,'done','SELESAI')}catch(err){source(id,'error','GAGAL');const d=document.createElement('p');d.className='notice';d.textContent=id==='s-crossref'?'Crossref tidak dapat diakses: '+err.message:'OpenAlex tidak dapat diakses: '+err.message;$('results').append(d)}finally{finished++;$('done').textContent=finished+'/2';$('active').textContent=2-finished}}));$('go').disabled=false;$('stop').disabled=true;$('status').textContent=stopped?'Pencarian dihentikan.':'Pencarian selesai.'});
+const $=id=>document.getElementById(id);
+let stopped=false, records=[], finished=0, active=0;
+function setSource(id,state,label){const e=$(id);e.className=state;e.querySelector('i').textContent=label}
+function normalize(s){return (s||'').toLowerCase().replace(/https?:\/\/doi.org\//g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+function add(x){
+ const key=normalize(x.doi)||normalize(x.url)||normalize(x.title);
+ if(!key||records.some(r=>r._key===key))return;
+ x._key=key;records.push(x);$('total').textContent=records.length;$('export').disabled=false;
+ const c=document.createElement('article');c.className='card';
+ const m=document.createElement('div');m.className='meta';m.textContent=x.source+(x.year?' · '+x.year:'')+(x.doi?' · DOI '+x.doi:'');
+ const h=document.createElement('h3');h.textContent=x.title;
+ const p=document.createElement('p');p.textContent=x.abstract||x.summary||'Metadata tersedia pada sumber asli.';
+ const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='BUKA SUMBER ASLI ↗';
+ c.append(m,h,p,a);$('results').append(c);
+}
+function updateCounts(){ $('done').textContent=finished+'/3'; $('active').textContent=active; }
+async function crossref(q,n){
+ const u='https://api.crossref.org/works?query='+encodeURIComponent(q)+'&rows='+n+'&select=title,URL,DOI,published,abstract,author,container-title';
+ const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();
+ for(const x of j.message.items||[]){if(stopped)return;const title=x.title?.[0],url=x.URL||(x.DOI?'https://doi.org/'+x.DOI:'');if(!title||!url)continue;
+ add({source:'Crossref',title,url,doi:x.DOI||'',year:x.published?.['date-parts']?.[0]?.join('-')||'',authors:(x.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(' ')).join('; '),journal:x['container-title']?.[0]||'',abstract:(x.abstract||'').replace(/<[^>]*>/g,' ').slice(0,900)});
+ }
+}
+async function openalex(q,n){
+ const u='https://api.openalex.org/works?search='+encodeURIComponent(q)+'&per-page='+n;
+ const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);const j=await r.json();
+ for(const x of j.results||[]){if(stopped)return;const url=x.primary_location?.landing_page_url||x.doi||x.id;if(!x.title||!url)continue;
+ const inv=x.abstract_inverted_index;let abstract='';if(inv){const words=[];for(const [w,positions] of Object.entries(inv))for(const pos of positions)words[pos]=w;abstract=words.filter(Boolean).join(' ').slice(0,900)}
+ add({source:'OpenAlex',title:x.title,url,doi:(x.doi||'').replace('https://doi.org/',''),year:x.publication_year||'',authors:(x.authorships||[]).map(a=>a.author?.display_name).filter(Boolean).join('; '),journal:x.primary_location?.source?.display_name||'',abstract});
+ }
+}
+async function newsRss(q,n){
+ // Official ANTARA latest-news RSS, converted to JSON by a public RSS conversion endpoint.
+ const feed='https://www.antaranews.com/rss/terkini.xml';
+ const u='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
+ const r=await fetch(u);if(!r.ok)throw Error('RSS converter HTTP '+r.status);
+ const j=await r.json();if(j.status!=='ok')throw Error(j.message||'Feed tidak dapat dibaca');
+ const terms=normalize(q).split(' ').filter(w=>w.length>2);
+ const items=(j.items||[]).filter(item=>{const hay=normalize((item.title||'')+' '+(item.description||''));return terms.length===0||terms.some(t=>hay.includes(t))}).slice(0,n);
+ for(const x of items){if(stopped)return;add({source:'ANTARA RSS',title:x.title||'Tanpa judul',url:x.link||feed,year:x.pubDate||'',summary:(x.description||'').replace(/<[^>]*>/g,' ').slice(0,900),doi:'',authors:'',journal:'ANTARA News'});}
+}
+async function runJob(id,label,fn,q,n){
+ active++;updateCounts();setSource(id,'running','MENCARI');
+ try{await fn(q,n);setSource(id,'done','SELESAI')}
+ catch(e){setSource(id,'error','GAGAL');const p=document.createElement('p');p.className='notice';p.textContent=label+' tidak dapat diakses: '+e.message;$('results').append(p)}
+ finally{active--;finished++;updateCounts()}
+}
+$('form').addEventListener('submit',async e=>{
+ e.preventDefault();stopped=false;records=[];finished=0;active=0;$('results').innerHTML='';$('total').textContent='0';$('done').textContent='0/3';$('active').textContent='0';$('export').disabled=true;$('go').disabled=true;$('stop').disabled=false;$('status').textContent='Mencari Crossref, OpenAlex, dan ANTARA RSS…';
+ for(const id of ['s-crossref','s-openalex','s-news'])setSource(id,'','MENUNGGU');
+ const q=$('q').value.trim(),n=Number($('limit').value);
+ await Promise.all([runJob('s-crossref','Crossref',crossref,q,n),runJob('s-openalex','OpenAlex',openalex,q,n),runJob('s-news','ANTARA RSS',newsRss,q,n)]);
+ $('go').disabled=false;$('stop').disabled=true;$('status').textContent=stopped?'Pencarian dihentikan.':'Pencarian selesai.';
+});
 $('stop').addEventListener('click',()=>{stopped=true;$('stop').disabled=true;$('status').textContent='Menghentikan penambahan hasil…'});
+$('export').addEventListener('click',()=>{
+ if(!records.length)return;
+ const rows=records.map(({_key,...r})=>({'Kategori/Sumber':r.source,'Judul':r.title,'Penulis':r.authors||'','Jurnal/Media':r.journal||'','Tanggal/Tahun':r.year||'','DOI':r.doi||'','Abstrak/Ringkasan':r.abstract||r.summary||'','URL':r.url||''}));
+ if(window.XLSX){const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=[{wch:18},{wch:55},{wch:35},{wch:28},{wch:18},{wch:28},{wch:70},{wch:60}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Hasil Pencarian');XLSX.writeFile(wb,'IndoData_Hasil_Pencarian.xlsx')}
+ else{const cols=Object.keys(rows[0]);const csv=[cols,...rows.map(r=>cols.map(c=>r[c]??''))].map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='IndoData_Hasil_Pencarian.csv';a.click();URL.revokeObjectURL(a.href)}
+});
