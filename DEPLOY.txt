@@ -3,4 +3,4 @@
 3. Replace index.html and the entire assets folder; do not upload the ZIP itself as the website.
 4. Wait for the GitHub Pages deployment to finish.
 5. On Android Chrome, open the site and do a hard refresh (or open an Incognito tab once).
-6. Test several different keywords. The selected 10/20/50 is the GLOBAL maximum across news + scholarly records.
+6. Test several different keywords. The selected 20/50 is the GLOBAL maximum across news + scholarly records.

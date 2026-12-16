@@ -1,0 +1,19 @@
+INDODATA COLLECTOR V4.1.4 — UNIVERSAL SEMANTIC RSS SEARCH
+
+Perubahan:
+- Mengganti pencocokan berita yang terbatas pada beberapa keyword menjadi ekspansi topik berbasis ontology lokal lintas domain.
+- Menambahkan keluarga topik: konflik/keamanan, Papua, pendidikan, teknologi, ekonomi, keuangan, politik, kesehatan, kriminalitas, lingkungan, bencana, pertanian, energi, transportasi, olahraga, budaya, pariwisata, agama, perumahan, tenaga kerja, keluarga, sains, pangan, hukum/peradilan, sosial, ritel, air/kelautan, dan hubungan internasional.
+- Menambahkan relasi istilah/akronim umum seperti KKB, OPM, MBG, UMKM, PHK, BBM, KPR, HAM, COVID, pemilu, dan narkoba.
+- Relevance scoring berbobot: judul 50, deskripsi 25, kategori RSS 15, konteks keluarga topik 10; penalti untuk kecocokan lemah dan pengecualian istilah metaforis tertentu.
+- Parsing metadata kategori RSS untuk membantu relevansi.
+- Mengubah namespace cache RSS menjadi v414 agar hasil parse lama tidak mencampuri versi baru.
+
+Dipertahankan:
+- 71 RSS feed, RSS sebagai satu-satunya sumber berita.
+- Pengambilan paralel maksimal 12 worker, dua gateway RSS, timeout dan AbortController.
+- UI, tombol STOP, Excel export, metadata ilmiah Crossref/OpenAlex, pemisahan hasil berita dan artikel ilmiah.
+- Tidak memakai database, backend, atau server tambahan.
+
+Batasan:
+- Ekspansi semantik berjalan lokal tanpa model AI eksternal. Topik umum yang dikenal dipetakan ke keluarga terkait; istilah baru yang tidak dikenal tetap dicari secara literal/morfologis agar sistem tidak mengarang relasi semantik.
+- Ketersediaan berita tetap dibatasi isi dan jendela riwayat dari masing-masing RSS feed serta akses gateway dari browser.

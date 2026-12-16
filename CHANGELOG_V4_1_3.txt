@@ -1,0 +1,23 @@
+INDODATA COLLECTOR V4.1.3 — LIVE RSS WORKERS + SEMANTIC TOPIC SEARCH
+
+Perubahan:
+- RSS menggunakan worker pool maksimum 12 feed paralel (bukan gelombang 16 feed).
+- Kedua gateway RSS tetap dicoba paralel per feed; gateway yang lebih dulu berhasil digunakan.
+- Hasil berita ditampilkan bertahap saat setiap feed selesai, tidak menunggu semua 71 feed.
+- Pemeriksaan tetap berlanjut ke seluruh 71 feed kecuali pengguna menekan STOP; target 20/50 hanya membatasi jumlah hasil akhir.
+- Statistik aktif, diperiksa, berhasil, gagal, relevan, duplikat, dan item diterima diperbarui selama proses.
+- Ekspansi semantik ditambah untuk KKB/OPM, Murder/Pembunuhan, Education, School, Technology, Economy, dan Politics.
+- Kategori Conflict tetap mencakup kekerasan, kriminalitas, konflik sosial, Papua/KKB, dan konflik geopolitik; istilah seperti perang harga tetap dikecualikan.
+- Cache dan cooldown diberi namespace versi baru agar data cache kegagalan lama tidak menghambat pengujian.
+
+Validasi:
+- JavaScript syntax check: lulus.
+- Smoke test relevansi: 13/13 skenario lolos, termasuk Conflict, Papua, KKB, War, Murder, Education, School, Technology, Economy, Politics, serta pengecualian perang harga.
+- Inventaris RSS: 71 URL unik tetap dipertahankan.
+- Uji HTTP langsung ke 71 RSS tidak dilakukan di lingkungan build; keberhasilan feed aktual tetap harus dilihat dari laporan RSS di browser.
+- Tidak ada klaim waktu sebelum/sesudah karena pengujian jaringan live tidak tersedia.
+
+Batasan:
+- Kecepatan dipengaruhi koneksi pengguna, browser, publisher, dan ketersediaan gateway publik.
+- RSS hanya menyediakan jendela item yang dipublikasikan feed, bukan arsip berita historis.
+- Target hasil adalah batas maksimum, bukan jaminan jumlah minimum.

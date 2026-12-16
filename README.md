@@ -1,4 +1,4 @@
-# IndoData Collector V4.0.0
+# IndoData Collector V4.1.3
 
 Static GitHub Pages application. No server, API key, or database is required by this front-end.
 
@@ -24,3 +24,11 @@ RSS contains only the publisher's currently exposed feed window, not a historica
 
 ## Publish
 Upload the contents of this ZIP to the root of the GitHub Pages repository, replacing the old files while preserving the `assets` directory. Wait for Pages deployment, then reload the site. Asset query strings use `4.0.0` to avoid stale browser cache.
+
+
+## V4.1.3 — Live RSS and semantic search
+- RSS uses a bounded 12-feed worker pool and progressively renders matching news as feeds finish.
+- All configured feeds continue to be checked unless STOP is pressed; the selected news target limits final output rather than prematurely ending feed discovery.
+- Semantic matching includes Conflict, Papua, KKB/OPM, Murder, Education, School, Technology, Economy and Politics families.
+- Existing 71-feed inventory, UI, Excel export, STOP, browser-only storage, Crossref/OpenAlex and GitHub Pages deployment are preserved.
+- JavaScript syntax and 13 relevance smoke tests passed. Live RSS endpoint checks were not available during this build.
