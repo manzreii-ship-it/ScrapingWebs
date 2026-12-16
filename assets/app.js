@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='4.1.0';
+const APP_VERSION='4.1.1';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let records=[], finished=0, active=0, stopped=false, searchRun=0, controller=null, feedResults=[], rssStats={checked:0,active:0,failed:0,received:0,relevant:0,duplicates:0,feedErrors:[]};
@@ -79,10 +79,10 @@ async function openalex(q,limit,run){const variants=queryVariants(q);const batch
 function parseFeed(xml){const doc=new DOMParser().parseFromString(xml,'text/xml');if(doc.querySelector('parsererror'))throw Error('XML tidak valid');const nodes=[...doc.getElementsByTagName('item'),...doc.getElementsByTagName('entry')];return nodes.map(node=>{const pick=names=>{for(const n of names){const e=node.getElementsByTagName(n)[0]||node.getElementsByTagNameNS('*',n)[0];if(e?.textContent)return e.textContent.trim()}return ''};const ln=node.getElementsByTagName('link')[0];return{title:pick(['title']),link:ln?.textContent?.trim()||ln?.getAttribute?.('href')||pick(['guid','id']),guid:pick(['guid','id']),pubDate:pick(['pubDate','published','updated','date']),description:pick(['description','summary','content:encoded','content'])}}).filter(x=>x.title&&x.link)}
 async function timedFetch(url,ms,run){const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);const abort=()=>c.abort();controller.signal.addEventListener('abort',abort,{once:true});try{return await fetch(url,{signal:c.signal,cache:'no-store'})}finally{clearTimeout(timer);controller.signal.removeEventListener('abort',abort)}}
 async function getFeed(feed,run){
- const key='indodata-rss-v410:'+feed;
- try{const c=JSON.parse(sessionStorage.getItem(key)||'null');if(c&&Date.now()-c.time<5*60*1000&&Array.isArray(c.items))return{items:c.items,cached:true}}catch{}
+ const key='indodata-rss-v411:'+feed;
+ try{const c=JSON.parse(sessionStorage.getItem(key)||'null');if(c&&Date.now()-c.time<30*60*1000&&Array.isArray(c.items))return{items:c.items,cached:true}}catch{}
  let last;
- for(const [name,url,ms] of [['AllOrigins','https://api.allorigins.win/raw?url='+encodeURIComponent(feed),7000],['rss2json','https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed),6000]]){
+ for(const [name,url,ms] of [['AllOrigins','https://api.allorigins.win/raw?url='+encodeURIComponent(feed),5000],['rss2json','https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed),4500]]){
   if(run!==searchRun||stopped)throw Error('Dihentikan');
   try{const r=await timedFetch(url,ms,run);if(!r.ok)throw Error(name+' HTTP '+r.status);let items;
    if(name==='AllOrigins')items=parseFeed(await r.text());
@@ -94,25 +94,76 @@ async function getFeed(feed,run){
 }
 async function newsRss(q,run,limit){
  const feeds=FEEDS.filter((f,i,a)=>a.findIndex(x=>x[1]===f[1])===i);
- let next=0,received=0,failed=0,succeeded=0,relevant=0;
+ // Search the most likely sections first; if the quota is not met, continue through every remaining feed.
+ const topic=String(q||'').toLowerCase();
+ const priority={
+  conflict:['dunia','internasional','world','politik','hukum','kriminal','terkini','top news','nasional'],
+  perang:['dunia','internasional','world','politik','terkini','top news'],
+  war:['dunia','internasional','world','politik','terkini','top news'],
+  papua:['papua','nusantara','regional','nasional','terkini','top news'],
+  mbg:['nasional','humaniora','ekonomi','bisnis','terkini','top news'],
+  'makan bergizi gratis':['nasional','humaniora','ekonomi','bisnis','terkini','top news'],
+  sekolah:['pendidikan','nasional','humaniora','terkini','top news'],
+  pendidikan:['pendidikan','nasional','humaniora','terkini','top news']
+ };
+ const key=Object.keys(priority).find(k=>topic.includes(k));
+ const preferred=key?priority[key]:[];
+ const ordered=feeds.map((f,i)=>({f,i,score:preferred.reduce((n,k)=>n+(f[0].toLowerCase().includes(k)?1:0),0)}))
+  .sort((a,b)=>b.score-a.score||a.i-b.i).map(x=>x.f);
+ let received=0,failed=0,succeeded=0,relevant=0;
  const candidates=[],errors=[];feedResults=[];
  rssStats={checked:0,active:0,failed:0,received:0,relevant:0,duplicates:0,feedErrors:[]};
  for(const id of ['rss-checked','rss-ok','rss-failed','rss-relevant','rss-duplicates'])$(id).textContent='0';
- function paint(){ $('rss-checked').textContent=rssStats.checked+'/'+feeds.length;$('rss-ok').textContent=succeeded;$('rss-failed').textContent=failed;$('rss-relevant').textContent=rssStats.relevant;$('rss-duplicates').textContent=rssStats.duplicates; }
- async function worker(){while(next<feeds.length&&run===searchRun&&!stopped){const idx=next++,feed=feeds[idx];rssStats.active++;try{
-   const result=await getFeed(feed[1],run);succeeded++;received+=result.items.length;
-   feedResults.push({source:feed[0],url:feed[1],status:'BERHASIL',items:result.items.length,gateway:result.gateway||'CACHE'});
-   for(const item of result.items){const body=String(item.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();const score=matchScore(q,item.title,body);if(score){relevant++;candidates.push({kind:'news',source:feed[0],title:item.title,url:item.link,guid:item.guid||'',year:item.pubDate||'',summary:body.slice(0,900),_score:score})}}
-  }catch(e){failed++;errors.push({source:feed[0],url:feed[1],error:e.message});feedResults.push({source:feed[0],url:feed[1],status:'GAGAL',error:e.message})}
-  finally{rssStats.active--;rssStats.checked++;rssStats.received=received;rssStats.relevant=relevant;rssStats.failed=failed;rssStats.feedErrors=errors;paint();}
- }}
- await Promise.all(Array.from({length:Math.min(6,feeds.length)},worker));
+ function uniqueCandidates(){
+  const unique=[],seenUrl=new Set(),seenGuid=new Set();
+  for(const x of candidates){
+   const urlKey=canonicalKey({...x,guid:'',doi:''}),guidKey=norm(x.guid||'');
+   if(!urlKey)continue;
+   if(seenUrl.has(urlKey)||(guidKey&&seenGuid.has(guidKey))||unique.some(y=>titleSimilarity(x.title,y.title)>=0.86)){continue}
+   seenUrl.add(urlKey);if(guidKey)seenGuid.add(guidKey);unique.push(x);
+  }
+  unique.sort((a,b)=>b._score-a._score||Date.parse(b.year||0)-Date.parse(a.year||0));
+  return unique;
+ }
+ function paint(){
+  $('rss-checked').textContent=rssStats.checked+'/'+feeds.length;
+  $('rss-ok').textContent=succeeded;$('rss-failed').textContent=failed;
+  $('rss-relevant').textContent=rssStats.relevant;$('rss-duplicates').textContent=rssStats.duplicates;
+ }
+ // Process in small concurrent waves. Stop as soon as the requested number of unique,
+ // relevant stories is reached; otherwise continue until every available feed is checked.
+ const batchSize=12;
+ for(let offset=0;offset<ordered.length&&run===searchRun&&!stopped;offset+=batchSize){
+  const batch=ordered.slice(offset,offset+batchSize);
+  rssStats.active=batch.length;paint();
+  await Promise.all(batch.map(async feed=>{
+   try{
+    const result=await getFeed(feed[1],run);succeeded++;received+=result.items.length;
+    feedResults.push({source:feed[0],url:feed[1],status:'BERHASIL',items:result.items.length,gateway:result.gateway||'CACHE'});
+    for(const item of result.items){
+     const body=String(item.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+     const score=matchScore(q,item.title,body);
+     if(score){relevant++;candidates.push({kind:'news',source:feed[0],title:item.title,url:item.link,guid:item.guid||'',year:item.pubDate||'',summary:body.slice(0,900),_score:score})}
+    }
+   }catch(e){
+    if(run===searchRun&&!stopped){failed++;errors.push({source:feed[0],url:feed[1],error:e.message});feedResults.push({source:feed[0],url:feed[1],status:'GAGAL',error:e.message})}
+   }finally{
+    if(run===searchRun){rssStats.checked++;rssStats.received=received;rssStats.failed=failed;rssStats.feedErrors=errors;}
+   }
+  }));
+  rssStats.active=0;
+  if(run!==searchRun||stopped)break;
+  const current=uniqueCandidates();
+  rssStats.relevant=current.length;
+  rssStats.duplicates=Math.max(0,candidates.length-current.length);
+  paint();
+  if(current.length>=limit)break;
+ }
  if(run!==searchRun||stopped)return{items:[],received,failed,succeeded,checked:rssStats.checked,errors,feedResults};
- const unique=[],seenUrl=new Set(),seenGuid=new Set();
- for(const x of candidates){const urlKey=canonicalKey({...x,guid:'',doi:''}),guidKey=norm(x.guid||'');if(!urlKey)continue;if(seenUrl.has(urlKey)||(guidKey&&seenGuid.has(guidKey))||unique.some(y=>titleSimilarity(x.title,y.title)>=0.86)){rssStats.duplicates++;continue}seenUrl.add(urlKey);if(guidKey)seenGuid.add(guidKey);unique.push(x)}
- unique.sort((a,b)=>b._score-a._score||Date.parse(b.year||0)-Date.parse(a.year||0));
- rssStats.relevant=unique.length;rssStats.duplicates=candidates.length-unique.length;paint();
- diagnostic('BERITA RSS: '+rssStats.checked+'/'+feeds.length+' feed diperiksa; '+succeeded+' berhasil; '+failed+' gagal; '+received+' item diterima; '+relevant+' cocok sebelum deduplikasi; '+rssStats.duplicates+' duplikat; '+unique.length+' berita unik relevan. Target berita khusus: '+limit+'.',run);
+ const unique=uniqueCandidates();
+ rssStats.relevant=unique.length;
+ rssStats.duplicates=Math.max(0,candidates.length-unique.length);paint();
+ diagnostic('BERITA RSS: '+rssStats.checked+'/'+feeds.length+' feed diperiksa; '+succeeded+' berhasil; '+failed+' gagal; '+received+' item diterima; '+relevant+' cocok sebelum deduplikasi; '+rssStats.duplicates+' duplikat; '+unique.length+' berita unik relevan. Target berita khusus: '+limit+'. '+(unique.length>=limit?'Target tercapai, pemeriksaan RSS dihentikan lebih awal.':'Semua feed telah diperiksa; hasil yang tersedia ditampilkan.'),run);
  return{items:unique.slice(0,limit),received,failed,succeeded,checked:rssStats.checked,duplicates:rssStats.duplicates,relevant:unique.length,errors,feedResults};
 }
 function selectGlobal(papers,news,limit){return [...news.slice(0,limit),...papers.slice(0,limit)]}
