@@ -1,0 +1,13 @@
+INDODATA COLLECTOR V3.2.0 — SMART NEWS MATCHING
+
+- Added Indonesian/English synonym expansion for ANTARA RSS keyword searches.
+- Added related-term groups for conflict, flood, economy, education, politics,
+  earthquake, fire, health, technology, environment, crime, and transport.
+- Matches against normalized RSS title, description, and content.
+- Ranks exact query matches and title matches above secondary related terms.
+- Preserves the 17 ANTARA RSS feeds, RSS gateway fallback, deduplication,
+  Crossref, OpenAlex, Excel export, and static GitHub Pages deployment.
+
+LIMITATION
+ANTARA RSS only exposes a limited recent window. Synonym expansion improves
+matching but cannot retrieve older stories absent from the feeds.
