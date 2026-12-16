@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='4.1.1';
+const APP_VERSION='4.1.2';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let records=[], finished=0, active=0, stopped=false, searchRun=0, controller=null, feedResults=[], rssStats={checked:0,active:0,failed:0,received:0,relevant:0,duplicates:0,feedErrors:[]};
@@ -18,8 +18,8 @@ const ALIASES={
  mbg:['mbg','makan bergizi gratis','program makan bergizi gratis','dapur mbg','sppg','makanan bergizi','nutrisi sekolah'],
  'makan bergizi gratis':['mbg','makan bergizi gratis','program mbg','dapur mbg','sppg','makanan bergizi'],
  papua:['papua','papua pegunungan','papua barat','papua selatan','papua tengah','papua barat daya','wamena','jayapura','manokwari','konflik papua'],
- conflict:['war','wars','perang','warfare','armed conflict','military conflict','international conflict','russia ukraine war','ukraine war','ukraine russia conflict','israel gaza war','israel palestine conflict','israel hamas war','hamas israel war','israel hamas conflict','gaza conflict','palestine war','gaza war','invasion','hostilities','military clashes','border clashes','geopolitical tension','ceasefire'],
- konflik:['war','wars','perang','warfare','armed conflict','military conflict','international conflict','russia ukraine war','ukraine war','ukraine russia conflict','israel gaza war','israel palestine conflict','israel hamas war','hamas israel war','israel hamas conflict','gaza conflict','palestine war','gaza war','invasion','hostilities','military clashes','border clashes','geopolitical tension','gencatan senjata'],
+ conflict:['conflict','konflik','war','perang','kekerasan','violence','pembunuhan','dibunuh','dugaan pembunuhan','tewas','penembakan','penusukan','penganiayaan','penyerangan','serangan','bentrok','bentrokan','kerusuhan','tawuran','penculikan','penyanderaan','sandera','kelompok kriminal bersenjata','kkb','opm','separatis','konflik bersenjata','konflik sosial','konflik antarwarga','konflik antarkelompok','armed clash','shooting','murder','killing','kidnapping','hostage','riot','clash','russia ukraine war','israel palestine conflict','gaza conflict','invasion','ceasefire'],
+ konflik:['conflict','konflik','war','perang','kekerasan','violence','pembunuhan','tewas','penembakan','penusukan','penganiayaan','penyerangan','bentrok','bentrokan','kerusuhan','tawuran','penculikan','penyanderaan','kkb','opm','kelompok kriminal bersenjata','separatis','konflik sosial','konflik bersenjata','murder','killing','shooting','kidnapping','hostage','riot','clash','gencatan senjata'],
  war:['war','wars','perang','warfare','armed conflict','military conflict','invasion','hostilities'],perang:['war','wars','perang','warfare','armed conflict','military conflict','invasion','hostilities'],
  education:['education','educational','pendidikan'],pendidikan:['education','educational','pendidikan'],school:['school','schools','sekolah'],sekolah:['school','schools','sekolah'],
  economy:['economy','economic','ekonomi'],ekonomi:['economy','economic','ekonomi'],health:['health','kesehatan'],kesehatan:['health','kesehatan'],
@@ -30,8 +30,8 @@ const ALIASES={
 };
 const QUERY_VARIANTS={
  mbg:['Makan Bergizi Gratis','program MBG','dapur MBG','SPPG'],papua:['Papua Pegunungan','Papua Barat','Wamena','Jayapura','konflik Papua'],
- conflict:['war','Russia Ukraine war','Israel Gaza war','armed conflict','military conflict','international conflict'],
- konflik:['perang','Russia Ukraine war','Israel Gaza war','konflik bersenjata','konflik militer','konflik internasional'],
+ conflict:['pembunuhan','penembakan','penusukan','bentrok','kerusuhan','KKB Papua','OPM Papua','kelompok kriminal bersenjata','penculikan','penyanderaan','kekerasan','Russia Ukraine war','Israel Gaza conflict'],
+ konflik:['pembunuhan','penembakan','bentrok','kerusuhan','KKB Papua','OPM Papua','penculikan','penyanderaan','kekerasan','perang','konflik bersenjata'],
  war:['armed conflict','military conflict','perang','konflik'],perang:['armed conflict','military conflict','war','konflik']
 };
 function norm(s){return String(s||'').normalize('NFKD').toLowerCase().replace(/https?:\/\/doi\.org\//g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
@@ -43,15 +43,18 @@ function matchScore(q,title,body=''){
  const has=(text,terms)=>terms.some(term=>phrasePresent(text,term));
  const topic=norm(q);
  if(['conflict','konflik','war','perang','geopolitik'].includes(topic)){
-  const military=['war','wars','perang','armed conflict','konflik bersenjata','military conflict','konflik militer','invasion','invasi','serangan militer','gencatan senjata','ceasefire','hostilities','tawanan perang','military clashes'];
-  const geopolitical=['russia','rusia','ukraine','ukraina','israel','palestine','palestina','gaza','hamas','iran','lebanon','yaman','sudan','myanmar','nato','militer','military','geopolitik','border'];
-  const excluded=['perang air','water war','perang topat','perang makanan','food fight','perang bantal','perang harga','perang dagang','konflik lahan','sengketa lahan','konflik internal organisasi'];
-  if(has(all,excluded)) return 0;
-  const strong=has(t,military);
-  const event=has(all,military);
-  const actor=has(all,geopolitical);
-  if(strong && actor) return 8 + (has(t,geopolitical)?3:0);
-  if(event && actor) return 5;
+  // Broad current-affairs conflict category: armed conflict, political violence,
+  // violent crime, communal clashes and insurgency-related reporting.
+  const incident=['pembunuhan','dibunuh','dugaan pembunuhan','murder','murdered','killing','killed','tewas','penembakan','ditembak','shooting','penusukan','ditikam','stabbing','penganiayaan','dianiaya','penyerangan','diserang','serangan','bentrok','bentrokan','clash','clashes','kerusuhan','riot','tawuran','penculikan','diculik','kidnapping','penyanderaan','disandera','hostage','sandera','kekerasan','violence','armed attack','serangan bersenjata','konflik bersenjata','konflik sosial','konflik antarwarga','konflik antarkelompok','kelompok kriminal bersenjata','kkb','opm','separatis','milisi','armed group','armed groups','perang','war','invasion','invasi','gencatan senjata','ceasefire','military clashes'];
+  const actors=['papua','papua pegunungan','papua barat','wamena','jayapura','manokwari','kkb','opm','kelompok kriminal bersenjata','rusia','russia','ukraina','ukraine','israel','palestina','palestine','gaza','hamas','iran','lebanon','yaman','sudan','myanmar','nato','militer','military','polisi','police','warga','masyarakat','kelompok bersenjata','separatis'];
+  const exclusions=['perang air','water war','perang topat','perang makanan','food fight','perang bantal','perang harga','perang dagang','perang komentar','war of words','konflik lahan','sengketa lahan','konflik jadwal','konflik kepentingan bisnis'];
+  if(has(all,exclusions)) return 0;
+  const incidentTitle=has(t,incident), incidentBody=has(b,incident), actor=has(all,actors);
+  // Strong incident in title is sufficient; body-only incident needs a clear actor/place/context.
+  if(incidentTitle) return 9+(actor?2:0);
+  if(incidentBody&&actor) return 6;
+  // Geopolitical / insurgency reporting often uses different wording than the query.
+  if(has(all,['kkb','opm','kelompok kriminal bersenjata','separatis','kelompok bersenjata'])&&has(all,['papua','wamena','jayapura','pegunungan','aparat','polisi','militer','warga'])) return 8;
   return 0;
  }
  if(['papua'].includes(topic)){
@@ -79,25 +82,33 @@ async function openalex(q,limit,run){const variants=queryVariants(q);const batch
 function parseFeed(xml){const doc=new DOMParser().parseFromString(xml,'text/xml');if(doc.querySelector('parsererror'))throw Error('XML tidak valid');const nodes=[...doc.getElementsByTagName('item'),...doc.getElementsByTagName('entry')];return nodes.map(node=>{const pick=names=>{for(const n of names){const e=node.getElementsByTagName(n)[0]||node.getElementsByTagNameNS('*',n)[0];if(e?.textContent)return e.textContent.trim()}return ''};const ln=node.getElementsByTagName('link')[0];return{title:pick(['title']),link:ln?.textContent?.trim()||ln?.getAttribute?.('href')||pick(['guid','id']),guid:pick(['guid','id']),pubDate:pick(['pubDate','published','updated','date']),description:pick(['description','summary','content:encoded','content'])}}).filter(x=>x.title&&x.link)}
 async function timedFetch(url,ms,run){const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);const abort=()=>c.abort();controller.signal.addEventListener('abort',abort,{once:true});try{return await fetch(url,{signal:c.signal,cache:'no-store'})}finally{clearTimeout(timer);controller.signal.removeEventListener('abort',abort)}}
 async function getFeed(feed,run){
- const key='indodata-rss-v411:'+feed;
+ const key='indodata-rss-v412:'+feed, failKey='indodata-rss-fail-v412:'+feed;
  try{const c=JSON.parse(sessionStorage.getItem(key)||'null');if(c&&Date.now()-c.time<30*60*1000&&Array.isArray(c.items))return{items:c.items,cached:true}}catch{}
- let last;
- for(const [name,url,ms] of [['AllOrigins','https://api.allorigins.win/raw?url='+encodeURIComponent(feed),5000],['rss2json','https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed),4500]]){
-  if(run!==searchRun||stopped)throw Error('Dihentikan');
-  try{const r=await timedFetch(url,ms,run);if(!r.ok)throw Error(name+' HTTP '+r.status);let items;
-   if(name==='AllOrigins')items=parseFeed(await r.text());
-   else{const d=await r.json();if(d.status!=='ok')throw Error(d.message||'RSS2JSON gagal');items=(d.items||[]).map(x=>({title:x.title,link:x.link,guid:x.guid||x.id||'',pubDate:x.pubDate,description:x.description||x.content||''})).filter(x=>x.title&&x.link)}
-   if(!items.length)throw Error('Feed kosong');try{sessionStorage.setItem(key,JSON.stringify({time:Date.now(),items}))}catch{}return{items,cached:false,gateway:name};
-  }catch(e){last=e}
- }
- throw last||Error('Feed tidak tersedia');
+ try{const f=JSON.parse(sessionStorage.getItem(failKey)||'null');if(f&&Date.now()-f.time<90*1000)throw Error('Cooldown kegagalan sementara: '+(f.error||'gateway gagal'))}catch(e){if(String(e.message||'').startsWith('Cooldown'))throw e}
+ const gateways=[
+  {name:'AllOrigins',url:'https://api.allorigins.win/raw?url='+encodeURIComponent(feed)},
+  {name:'rss2json',url:'https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed)}
+ ];
+ const attempts=gateways.map(async g=>{
+  const r=await timedFetch(g.url,5000,run);if(!r.ok)throw Error(g.name+' HTTP '+r.status);
+  let items;
+  if(g.name==='AllOrigins')items=parseFeed(await r.text());
+  else{const d=await r.json();if(d.status!=='ok')throw Error(d.message||'RSS2JSON gagal');items=(d.items||[]).map(x=>({title:x.title,link:x.link,guid:x.guid||x.id||'',pubDate:x.pubDate,description:x.description||x.content||''})).filter(x=>x.title&&x.link)}
+  if(!items.length)throw Error(g.name+': feed kosong');return{items,gateway:g.name};
+ });
+ try{
+  const result=await Promise.any(attempts);if(run!==searchRun||stopped)throw Error('Dihentikan');
+  try{sessionStorage.setItem(key,JSON.stringify({time:Date.now(),items:result.items}));sessionStorage.removeItem(failKey)}catch{}
+  return{...result,cached:false};
+ }catch(e){const msg=e.errors?e.errors.map(x=>x.message).join(' | '):e.message;try{sessionStorage.setItem(failKey,JSON.stringify({time:Date.now(),error:msg}))}catch{}throw Error(msg||'Semua gateway RSS gagal')}
 }
+
 async function newsRss(q,run,limit){
  const feeds=FEEDS.filter((f,i,a)=>a.findIndex(x=>x[1]===f[1])===i);
  // Search the most likely sections first; if the quota is not met, continue through every remaining feed.
  const topic=String(q||'').toLowerCase();
  const priority={
-  conflict:['dunia','internasional','world','politik','hukum','kriminal','terkini','top news','nasional'],
+  conflict:['kriminalitas','kriminal','hukum','papua','nusantara','dunia','internasional','world','politik','terkini','top news','nasional'],
   perang:['dunia','internasional','world','politik','terkini','top news'],
   war:['dunia','internasional','world','politik','terkini','top news'],
   papua:['papua','nusantara','regional','nasional','terkini','top news'],
@@ -130,9 +141,9 @@ async function newsRss(q,run,limit){
   $('rss-ok').textContent=succeeded;$('rss-failed').textContent=failed;
   $('rss-relevant').textContent=rssStats.relevant;$('rss-duplicates').textContent=rssStats.duplicates;
  }
- // Process in small concurrent waves. Stop as soon as the requested number of unique,
+ // Process concurrent waves. Stop as soon as the requested number of unique,
  // relevant stories is reached; otherwise continue until every available feed is checked.
- const batchSize=12;
+ const batchSize=16;
  for(let offset=0;offset<ordered.length&&run===searchRun&&!stopped;offset+=batchSize){
   const batch=ordered.slice(offset,offset+batchSize);
   rssStats.active=batch.length;paint();
