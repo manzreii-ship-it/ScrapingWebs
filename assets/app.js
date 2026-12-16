@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION='4.1.4';
+const APP_VERSION='4.1.5';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let records=[], finished=0, active=0, stopped=false, searchRun=0, controller=null, feedResults=[], rssStats={checked:0,active:0,failed:0,received:0,relevant:0,duplicates:0,feedErrors:[]};
@@ -36,7 +36,7 @@ const QUERY_VARIANTS={
 };
 function norm(s){return String(s||'').normalize('NFKD').toLowerCase().replace(/https?:\/\/doi\.org\//g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()}
 function groupsFor(q){const raw=norm(q);if(ALIASES[raw])return [new Set(ALIASES[raw])];return raw.split(' ').filter(Boolean).map(t=>new Set(ALIASES[t]||[t]))}
-function queryVariants(q){const base=norm(q),tokens=base.split(' ').filter(Boolean),variants=[q];for(const token of tokens){for(const v of QUERY_VARIANTS[token]||[]){if(!variants.some(x=>norm(x)===norm(v)))variants.push(v)}}return variants.slice(0,6)}
+function queryVariants(q){const base=norm(q),profile=expandTopic(q),variants=[q];for(const v of (QUERY_VARIANTS[base]||[])){if(!variants.some(x=>norm(x)===norm(v)))variants.push(v)}for(const v of profile.terms){if(v!==base&&v.length>=4&&!variants.some(x=>norm(x)===v))variants.push(v)}return variants.slice(0,6)}
 function phrasePresent(haystack,phrase){const h=' '+norm(haystack)+' ',p=' '+norm(phrase)+' ';return h.includes(p)}
 // Universal local topic ontology. It is deliberately domain-oriented rather than
 // a list limited to the examples supplied by the user. Runs fully in the browser.
@@ -69,6 +69,13 @@ const UNIVERSAL_TOPICS={
  retail:['retail','ritel','shopping','belanja','consumer goods','barang konsumsi','e-commerce','perdagangan elektronik','marketplace','pasar','price','harga','sales','penjualan','small business','umkm','msme'],
  water:['water','air bersih','air','sanitation','sanitasi','clean water','air minum','river','sungai','sea','laut','ocean','samudra','marine','kelautan','fishing','nelayan','water pollution','pencemaran air'],
  security:['security','keamanan','defense','pertahanan','military','militer','police','polisi','intelligence','intelijen','border security','keamanan perbatasan','cybersecurity','keamanan siber','public order','ketertiban umum'],
+ cyber:['cyber','cybersecurity','keamanan siber','hacker','hacking','peretasan','peretas','cybercrime','kejahatan siber','data breach','kebocoran data','phishing','malware','ransomware','computer virus','virus komputer','network security','keamanan jaringan','digital forensics','forensik digital','data protection','perlindungan data','encryption','enkripsi','vulnerability','kerentanan sistem'],
+ gaming:['gaming','game','video game','permainan video','esports','e sports','gim','gamer','pemain game','game development','pengembangan game','game industry','industri game','game studio','game console','konsol game','mobile game','game mobile','online game','game online','game streaming','game publisher','pengembang game'],
+ robotics:['robotics','robotika','robot','robot humanoid','automation','otomasi','industrial robot','robot industri','autonomous system','sistem otonom','drone','unmanned vehicle','kendaraan tanpa awak','robotic surgery','bedah robotik'],
+ ai:['artificial intelligence','kecerdasan buatan','machine learning','pembelajaran mesin','deep learning','pembelajaran mendalam','generative ai','ai generatif','large language model','model bahasa besar','neural network','jaringan saraf','computer vision','visi komputer'],
+ business:['business','bisnis','company','perusahaan','startup','entrepreneur','wirausaha','small business','usaha kecil','umkm','corporate','korporasi','merger','akuisisi','acquisition','revenue','pendapatan','profit','laba','market share','pangsa pasar'],
+ education_tech:['education technology','teknologi pendidikan','edtech','e-learning','pembelajaran daring','online learning','digital classroom','kelas digital','learning platform','platform belajar','academic technology','teknologi akademik'],
+ materials:['materials science','ilmu material','material','materials','nanotechnology','nanoteknologi','semiconductor','semikonduktor','composite','komposit','metallurgy','metalurgi','polymer','polimer','advanced materials','material maju'],
  international:['international','internasional','foreign affairs','luar negeri','diplomacy','diplomasi','geopolitics','geopolitik','united nations','perserikatan bangsa bangsa','asean','g20','summit','ktt','bilateral','multilateral']
 };
 const TOPIC_SYNONYMS={
@@ -78,52 +85,121 @@ const TOPIC_SYNONYMS={
  'bbm':['bahan bakar minyak','fuel prices','gasoline'],
  'kpr':['kredit pemilikan rumah','mortgage','housing loan'],
  'ham':['hak asasi manusia','human rights','civil liberties'],
- 'kkb':['kelompok kriminal bersenjata','opm','insurgency','armed group','papua conflict'],
- 'opm':['organisasi papua merdeka','kkb','separatism','papua conflict'],
+ 'kkb':['kelompok kriminal bersenjata','opm','insurgency','armed group','papua conflict','papua','conflict'],
+ 'opm':['organisasi papua merdeka','kkb','separatism','papua conflict','papua','conflict'],
  'mbg':['makan bergizi gratis','program makan bergizi gratis','sppg','school nutrition'],
  'covid':['covid 19','coronavirus','pandemic','pandemi'],
+ 'murder':['pembunuhan','homicide','assassination','pembunuhan berencana'],
+ 'pembunuhan':['murder','homicide','assassination','pembunuhan berencana'],
+ 'school':['sekolah','education','pendidikan','student','teacher'],
+ 'sekolah':['school','education','pendidikan','student','teacher'],
+ 'war':['perang','armed conflict','military conflict'],
+ 'perang':['war','armed conflict','military conflict'],
  'pemilu':['election','pilpres','pilkada','pemilihan umum'],
  'narkoba':['drugs','drug trafficking','obat terlarang','substance abuse'],
  'bencana':['disaster','earthquake','flood','landslide','volcanic eruption']
 };
+// Ambiguous short terms are deliberately kept narrow unless the query itself
+// supplies enough context. This avoids treating a place, brand or abbreviation
+// as an unrelated topic.
+const AMBIGUOUS_TERMS={
+ java:{programming:['programming','program','kode','coding','developer','software','javascript','jvm'],place:['indonesia','pulau','island','jawa','jakarta','yogyakarta','bandung','wisata','provinsi']},
+ apple:{company:['iphone','ipad','mac','ios','apple inc','tim cook','teknologi'],fruit:['buah','fruit','orchard','kebun','pertanian','nutrition','nutrition']},
+ mercury:{planet:['planet','astronomy','space','nasa','orbit','antariksa'],element:['chemical','chemistry','element','unsur','toxic','toxicity','merkuri','kimia','pollution']},
+ mlg:{mbg:['makan bergizi gratis','program gizi','sppg','dapur mbg','makanan sekolah'],place:['malang','kota malang','kabupaten malang','malang raya']},
+ hacker:{cyber:['cybersecurity','keamanan siber','peretasan','data breach','malware','phishing','ransomware','computer','jaringan','akun'],person:['nama','aktor','artist','musician','pemain','tokoh','orang bernama']}
+};
+const FAMILY_FEED_HINTS={
+ conflict:['dunia','internasional','world','hukum','kriminal','papua','politik','nasional'],papua:['papua','nusantara','regional','nasional'],education:['humaniora','nasional','tekno'],technology:['tekno','teknologi','digital'],cyber:['tekno','teknologi','digital','nasional'],gaming:['tekno','teknologi','hiburan'],robotics:['tekno','teknologi','industri'],economy:['ekonomi','bisnis','finance','market'],finance:['keuangan','finance','ekonomi','market'],politics:['politik','nasional','dunia'],health:['kesehatan','humaniora','nasional'],environment:['lingkungan','warta bumi','nusantara'],disaster:['nusantara','warta bumi','nasional'],agriculture:['pertanian','pangan','nusantara','ekonomi'],energy:['energi','ekonomi','bisnis'],transport:['transport','otomotif','nusantara'],sports:['olahraga','sport'],tourism:['wisata','lifestyle','nusantara'],science:['tekno','sains','humaniora']
+};
+function resolveAmbiguity(raw,tokens){
+ const entry=AMBIGUOUS_TERMS[raw] || (tokens.length===1?AMBIGUOUS_TERMS[tokens[0]]:null);
+ if(!entry)return {ambiguous:false,mode:null};
+ const context=tokens.filter(t=>t!==raw && t!==tokens[0]).join(' ');
+ for(const [mode,signals] of Object.entries(entry))if(signals.some(x=>phrasePresent(context,x)))return {ambiguous:true,mode};
+ return {ambiguous:true,mode:null};
+}
+const FAMILY_ROOTS={
+ conflict:['conflict','konflik'],papua:['papua'],education:['education','pendidikan','school','sekolah'],technology:['technology','teknologi'],economy:['economy','ekonomi'],finance:['finance','keuangan'],politics:['politics','politik'],health:['health','kesehatan'],crime:['crime','kriminal','kejahatan'],environment:['environment','lingkungan'],disaster:['disaster','bencana'],agriculture:['agriculture','pertanian'],energy:['energy','energi'],transport:['transport','transportation','transportasi'],sports:['sports','sport','olahraga'],culture:['culture','budaya'],tourism:['tourism','pariwisata'],religion:['religion','agama'],housing:['housing','perumahan'],labor:['labor','labour','tenaga kerja'],family:['family','keluarga'],science:['science','sains'],food:['food','makanan'],justice:['justice','hukum'],social:['social','sosial'],retail:['retail','ritel'],water:['water','air bersih'],security:['security','keamanan'],international:['international','internasional'],cyber:['cyber','cybersecurity','keamanan siber'],gaming:['gaming','game','gim'],robotics:['robotics','robotika'],ai:['artificial intelligence','kecerdasan buatan'],business:['business','bisnis'],education_tech:['education technology','teknologi pendidikan','edtech'],materials:['materials science','ilmu material']
+};
 function expandTopic(q){
- const raw=norm(q), tokens=raw.split(' ').filter(Boolean);
- const terms=new Set([raw,...tokens]);
- for(const token of tokens)for(const v of (TOPIC_SYNONYMS[token]||[]))terms.add(norm(v));
- // Resolve a query to one or more broad topic families. This is data-driven and
- // supports domains beyond the handful of hand-tested examples.
- const matched=[];
- for(const [family,termsInFamily] of Object.entries(UNIVERSAL_TOPICS)){
-  const hit=termsInFamily.some(term=>{const n=norm(term);return n===raw||tokens.some(t=>t.length>2&&n===t)});
-  if(hit)matched.push(family);
+ const raw=norm(q),tokens=raw.split(' ').filter(Boolean),ambiguity=resolveAmbiguity(raw,tokens);
+ const terms=new Set([raw]);
+ // Exact user terms and their conservative Indonesian/English morphology remain
+ // available for previously unseen words and multi-word combinations.
+ for(const token of tokens){
+  terms.add(token);
+  if(token.length>5){
+   for(const v of [token.replace(/ies$/,'y'),token.replace(/(ing|ed|es|s)$/,''),token.replace(/isasi$/,'isasi'),token.replace(/asi$/,'asi')])if(v.length>2)terms.add(v);
+  }
  }
- // Exact phrase aliases can also connect an abbreviation to its parent domain.
+ if(ambiguity.ambiguous && !ambiguity.mode)return {raw,tokens,terms:[...terms],families:[],ambiguity};
+ const synonymSets=[];
+ if(tokens.length===1 && TOPIC_SYNONYMS[tokens[0]])synonymSets.push(TOPIC_SYNONYMS[tokens[0]]);
+ if(ambiguity.ambiguous && ambiguity.mode){const signals=AMBIGUOUS_TERMS[raw]||AMBIGUOUS_TERMS[tokens[0]];synonymSets.push(signals[ambiguity.mode]||[])}
+ for(const set of synonymSets)for(const v of set)terms.add(norm(v));
+ const matched=[];
+ const seedTerms=new Set([raw,...tokens,...synonymSets.flat().map(norm)]);
+ for(const [family,anchors] of Object.entries(FAMILY_ROOTS)){
+  if(anchors.some(anchor=>seedTerms.has(norm(anchor))))matched.push(family);
+ }
+ // Compose multi-word queries only from recognized topic anchors; do not turn
+ // a leaf term such as "murder" into every topic in the broad conflict family.
  for(const family of matched)for(const term of UNIVERSAL_TOPICS[family])terms.add(norm(term));
- // For unknown/new terms, keep robust exact and simple morphological fallbacks;
- // do not guess an unrelated category or flood results with arbitrary synonyms.
- for(const token of tokens){if(token.length>4){terms.add(token.replace(/(ies)$/,'y'));terms.add(token.replace(/(ing|ed|es|s)$/,''));}}
- return {raw,terms:[...terms].filter(Boolean),families:matched};
+ return {raw,tokens,terms:[...terms].filter(Boolean),families:matched,ambiguity};
 }
 function matchScore(q,title,body='',category=''){
  const t=norm(title),b=norm(body),c=norm(category),all=' '+t+' '+b+' '+c+' ';
- const expanded=expandTopic(q),terms=expanded.terms;
+ const profile=expandTopic(q),terms=profile.terms;
+ if(!profile.raw)return 0;
  const hits=text=>terms.filter(term=>term&&phrasePresent(text,term));
- if(expanded.families.includes('conflict')&&['perang harga','perang dagang','perang bintang','perang komentar','perang topat','perang makanan','perang bantal','war of words','food fight','water war'].some(x=>phrasePresent(t+' '+b,x)))return 0;
  const titleHits=hits(t),bodyHits=hits(b),categoryHits=hits(c);
- const direct=phrasePresent(t,expanded.raw)||phrasePresent(b,expanded.raw)||phrasePresent(c,expanded.raw);
- if(!direct&&!titleHits.length&&!bodyHits.length&&!categoryHits.length)return 0;
+ const directTitle=phrasePresent(t,profile.raw),directBody=phrasePresent(b,profile.raw),directCategory=phrasePresent(c,profile.raw);
  let score=0;
- if(direct&&phrasePresent(t,expanded.raw))score+=50;
- else if(titleHits.length)score+=50;
- if(bodyHits.length)score+=25;
- if(categoryHits.length)score+=15;
- if(expanded.families.length&& (titleHits.length||bodyHits.length||categoryHits.length))score+=10;
- // Penalize weak incidental matches: a token appearing only once in a long
- // description, or a location-only mention with no event/topic context.
- const meaningful=titleHits.length+categoryHits.length;
- if(!meaningful&&bodyHits.length===1)score-=18;
- if(expanded.raw.length<=3&&!direct&&titleHits.length===0)score-=20;
- return Math.max(0,score);
+ // Ambiguous single terms with no disambiguating context only match exact phrase
+ // in the headline/category; a passing mention in a long description is weak.
+ if(profile.ambiguity?.ambiguous&&!profile.ambiguity.mode){
+  const choices=AMBIGUOUS_TERMS[profile.raw]||AMBIGUOUS_TERMS[profile.tokens[0]]||{};
+  const evidence=' '+t+' '+b+' '+c+' ';
+  let detected=null;
+  const modes=Object.entries(choices);
+  for(const [mode,signals] of modes)if(signals.some(x=>phrasePresent(evidence,x)))detected=mode;
+  if(!detected)return 0;
+  // A context match in the candidate document is required before expanding an
+  // ambiguous term. Exact-name coincidence alone is intentionally insufficient.
+  const signals=choices[detected]||[];
+  const titleContext=signals.some(x=>phrasePresent(t,x));
+  const bodyContext=signals.some(x=>phrasePresent(b,x));
+  const categoryContext=signals.some(x=>phrasePresent(c,x));
+  if(!titleContext&&!bodyContext&&!categoryContext)return 0;
+  if(detected==='person')return 0;
+  // For short abbreviations, a stray expansion word in the description must
+  // not reinterpret an unrelated headline. Require topic context in title or
+  // two independent contextual clues outside it.
+  const bodyClues=signals.filter(x=>phrasePresent(b,x)).length;
+  if(profile.raw==='mlg'&&!titleContext&&bodyClues<2)return 0;
+  score=0;
+  if(directTitle||titleHits.length||titleContext)score+=50;
+  if(directBody||bodyHits.length||bodyContext)score+=25;
+  if(directCategory||categoryHits.length||categoryContext)score+=15;
+  score+=10;
+  return score>=35?score:0;
+ }
+ if(!directTitle&&!directBody&&!directCategory&&!titleHits.length&&!bodyHits.length&&!categoryHits.length)return 0;
+ if(directTitle||titleHits.length)score+=50;
+ if(directBody||bodyHits.length)score+=25;
+ if(directCategory||categoryHits.length)score+=15;
+ const semanticHit=profile.families.length>0 && (titleHits.length+bodyHits.length+categoryHits.length)>0;
+ if(semanticHit)score+=10;
+ // Penalize accidental one-off mentions and location-only/contextless hits.
+ const meaningfulTitle=titleHits.length>0||directTitle;
+ const meaningfulCategory=categoryHits.length>0||directCategory;
+ if(!meaningfulTitle&&!meaningfulCategory&&bodyHits.length<=1)score-=22;
+ if(profile.tokens.length===1&&profile.raw.length<=3&&!directTitle&&!directCategory)score-=25;
+ if(profile.families.includes('conflict')&&['perang harga','perang dagang','perang bintang','perang komentar','perang topat','perang makanan','perang bantal','war of words','food fight','water war'].some(x=>phrasePresent(t+' '+b,x)))return 0;
+ // Names that merely contain a query token should not count as topical evidence.
+ if(profile.raw==='hacker' && !['cyber','siber','peretas','peretasan','malware','phishing','ransomware','data','jaringan','akun'].some(x=>phrasePresent(t+' '+b,x)))score-=40;
+ return score>=35?score:0;
 }
 function canonicalKey(x){let raw=x.doi||x.guid||x.url||x.title||'';try{if(/^https?:/i.test(raw)){const u=new URL(raw);u.hash='';for(const k of [...u.searchParams.keys()])if(/^(utm_|fbclid|gclid|mc_cid|mc_eid|ref|source)/i.test(k))u.searchParams.delete(k);u.hostname=u.hostname.toLowerCase();raw=u.hostname.replace(/^www\./,'')+u.pathname.replace(/\/$/,'')+u.search}}catch{}return norm(raw)}
 function titleSimilarity(a,b){const A=new Set(norm(a).split(' ').filter(w=>w.length>2)),B=new Set(norm(b).split(' ').filter(w=>w.length>2));if(!A.size||!B.size)return 0;let n=0;for(const w of A)if(B.has(w))n++;return n/(A.size+B.size-n)}
@@ -138,7 +214,7 @@ async function openalex(q,limit,run){const variants=queryVariants(q);const batch
 function parseFeed(xml){const doc=new DOMParser().parseFromString(xml,'text/xml');if(doc.querySelector('parsererror'))throw Error('XML tidak valid');const nodes=[...doc.getElementsByTagName('item'),...doc.getElementsByTagName('entry')];return nodes.map(node=>{const pick=names=>{for(const n of names){const e=node.getElementsByTagName(n)[0]||node.getElementsByTagNameNS('*',n)[0];if(e?.textContent)return e.textContent.trim()}return ''};const ln=node.getElementsByTagName('link')[0];return{title:pick(['title']),link:ln?.textContent?.trim()||ln?.getAttribute?.('href')||pick(['guid','id']),guid:pick(['guid','id']),pubDate:pick(['pubDate','published','updated','date']),description:pick(['description','summary','content:encoded','content']),category:[...node.getElementsByTagName('category')].map(e=>e.textContent.trim()).filter(Boolean).join(' ')}}).filter(x=>x.title&&x.link)}
 async function timedFetch(url,ms,run){const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);const abort=()=>c.abort();controller.signal.addEventListener('abort',abort,{once:true});try{return await fetch(url,{signal:c.signal,cache:'no-store'})}finally{clearTimeout(timer);controller.signal.removeEventListener('abort',abort)}}
 async function getFeed(feed,run){
- const key='indodata-rss-v414:'+feed, failKey='indodata-rss-fail-v414:'+feed;
+ const key='indodata-rss-v415:'+feed, failKey='indodata-rss-fail-v415:'+feed;
  try{const c=JSON.parse(sessionStorage.getItem(key)||'null');if(c&&Date.now()-c.time<30*60*1000&&Array.isArray(c.items))return{items:c.items,cached:true}}catch{}
  try{const f=JSON.parse(sessionStorage.getItem(failKey)||'null');if(f&&Date.now()-f.time<90*1000)throw Error('Cooldown kegagalan sementara: '+(f.error||'gateway gagal'))}catch(e){if(String(e.message||'').startsWith('Cooldown'))throw e}
  const gateways=[
@@ -162,19 +238,8 @@ async function getFeed(feed,run){
 async function newsRss(q,run,limit){
  const feeds=FEEDS.filter((f,i,a)=>a.findIndex(x=>x[1]===f[1])===i);
  // Search the most likely sections first; if the quota is not met, continue through every remaining feed.
- const topic=String(q||'').toLowerCase();
- const priority={
-  conflict:['kriminalitas','kriminal','hukum','papua','nusantara','dunia','internasional','world','politik','terkini','top news','nasional'],
-  perang:['dunia','internasional','world','politik','terkini','top news'],
-  war:['dunia','internasional','world','politik','terkini','top news'],
-  papua:['papua','nusantara','regional','nasional','terkini','top news'],
-  mbg:['nasional','humaniora','ekonomi','bisnis','terkini','top news'],
-  'makan bergizi gratis':['nasional','humaniora','ekonomi','bisnis','terkini','top news'],
-  sekolah:['pendidikan','nasional','humaniora','terkini','top news'],
-  pendidikan:['pendidikan','nasional','humaniora','terkini','top news']
- };
- const key=Object.keys(priority).find(k=>topic.includes(k));
- const preferred=key?priority[key]:[];
+ const profile=expandTopic(q);
+ const preferred=[...new Set(profile.families.flatMap(f=>FAMILY_FEED_HINTS[f]||[]))];
  const ordered=feeds.map((f,i)=>({f,i,score:preferred.reduce((n,k)=>n+(f[0].toLowerCase().includes(k)?1:0),0)}))
   .sort((a,b)=>b.score-a.score||a.i-b.i).map(x=>x.f);
  let received=0,failed=0,succeeded=0,relevant=0;
@@ -186,7 +251,7 @@ async function newsRss(q,run,limit){
   for(const x of candidates){
    const urlKey=canonicalKey({...x,guid:'',doi:''}),guidKey=norm(x.guid||'');
    if(!urlKey)continue;
-   if(seenUrl.has(urlKey)||(guidKey&&seenGuid.has(guidKey))||unique.some(y=>titleSimilarity(x.title,y.title)>=0.86)){continue}
+   if(seenUrl.has(urlKey)||(guidKey&&seenGuid.has(guidKey))||unique.some(y=>titleSimilarity(x.title,y.title)>=0.93)){continue}
    seenUrl.add(urlKey);if(guidKey)seenGuid.add(guidKey);unique.push(x);
   }
   unique.sort((a,b)=>b._score-a._score||Date.parse(b.year||0)-Date.parse(a.year||0));
