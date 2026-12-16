@@ -1,0 +1,14 @@
+INDODATA COLLECTOR V3.5.0 — RSS COVERAGE + FULL FEED ITEMS
+
+- Expanded the public RSS directory with additional ANTARA English and CNA category feeds plus Indonesian publisher feeds.
+- Raw RSS/Atom XML via AllOrigins is now attempted first so the app can process all items exposed in a publisher feed, instead of rss2json's usual 10-item keyless response.
+- rss2json remains a fallback when raw XML access fails.
+- Added Atom entry parsing and broader date/link field handling.
+- Increased the bounded RSS worker pool to 16 and shortened fallback timeouts.
+- Kept 15-minute session cache and strict headline-only relevance matching.
+- Diagnostics now report items received, successful feeds, failed feeds, and the gateway used.
+- No server, database, paid API, GDELT, Google News API, or non-RSS news search added.
+
+LIMITATIONS
+RSS feeds expose only the latest items selected by each publisher; they are not complete historical archives.
+Some third-party feed endpoints can change, block public gateways, or fail. Failed feeds are counted and are not replaced with fabricated results.

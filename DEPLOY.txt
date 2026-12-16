@@ -1,1 +1,6 @@
-Upload all contents to repository root, replacing previous V1 files. Keep index.html at root. Then Settings > Pages > Deploy from a branch > main > /(root) > Save.
+DEPLOY V3.5.0
+1. Extract this ZIP.
+2. Upload all files and folders to the root of the ScrapingWeb GitHub repository, replacing older versions.
+3. Confirm index.html is in the repository root.
+4. GitHub repository Settings > Pages: deploy from branch main, folder /(root).
+5. Wait for GitHub Pages deployment, then refresh the site.
