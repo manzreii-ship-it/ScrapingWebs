@@ -1,0 +1,19 @@
+INDODATA COLLECTOR V4.1.2 — BROAD CONFLICT + RSS GATEWAY RACE
+
+Perubahan:
+- Kategori Conflict tidak lagi dibatasi pada perang/senjata/geopolitik.
+- Ditambahkan konteks pembunuhan, penembakan, penusukan, penganiayaan, penyerangan, bentrokan, kerusuhan, tawuran, penculikan, penyanderaan, kekerasan, KKB, OPM, kelompok bersenjata, dan separatis.
+- Berita dengan insiden kuat pada judul dapat cocok meski tidak mengulang kata "Conflict".
+- Insiden yang hanya muncul pada deskripsi tetap memerlukan konteks aktor/lokasi agar tidak terlalu longgar.
+- Pengecualian istilah non-berita seperti perang air, Perang Topat, perang harga/dagang, konflik lahan tetap dipertahankan.
+- Feed prioritas Conflict mencakup kriminalitas, hukum, Papua, nusantara, internasional, politik, dan nasional.
+- Dua gateway RSS dicoba secara paralel; gateway pertama yang berhasil dipakai. Ini menghindari waktu tunggu serial AllOrigins lalu RSS2JSON.
+- Batch pemeriksaan dinaikkan dari 12 menjadi 16 feed paralel.
+- Kegagalan feed diberi cooldown 90 detik agar pencarian berikutnya tidak terus mengulang gateway yang baru gagal.
+- Cache feed berhasil tetap 30 menit per browser/session.
+
+Batasan dan kejujuran pengujian:
+- Belum ada uji koneksi langsung ke 71 RSS dalam lingkungan ini.
+- Kecepatan tetap dipengaruhi jaringan pengguna dan ketersediaan dua proxy publik.
+- Kategori Conflict lebih luas, tetapi tidak berarti setiap berita kriminal otomatis masuk: pencocokan tetap memerlukan sinyal insiden/konteks.
+- Target 20/50 adalah batas maksimum, bukan jaminan feed menyediakan jumlah berita relevan tersebut.
