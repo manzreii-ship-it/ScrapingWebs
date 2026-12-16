@@ -1,4 +1,4 @@
-const APP_VERSION='3.4.0';
+const APP_VERSION='3.5.0';
 const $=id=>document.getElementById(id);
 document.documentElement.dataset.appVersion=APP_VERSION;
 let stopped=false, records=[], finished=0, active=0;
@@ -96,8 +96,8 @@ function scoreNewsTitle(title, termGroups){
  const titleTokens=new Set(normalize(title).split(' ').filter(Boolean));
  return termGroups.reduce((score,group)=>score+([...group].some(term=>titleTokens.has(term))?10:0),0);
 }
- // Official Multi-Publisher RSS feeds. GitHub Pages cannot read cross-origin XML directly,
- // so try two public RSS/CORS gateways and report failures transparently.
+ // Multi-publisher public RSS directory. RSS remains latest-feed data, not a full archive.
+ // Some publishers may change or disable endpoints; every feed is tracked independently.
  const feeds=[
   // ANTARA official RSS category feeds
   ['ANTARA Terkini','https://www.antaranews.com/rss/terkini.xml'],
@@ -126,10 +126,49 @@ function scoreNewsTitle(title, termGroups){
   ['Republika','https://www.republika.co.id/rss'],
   ['CNBC Indonesia','https://www.cnbcindonesia.com/rss'],
   ['Kumparan','https://kumparan.com/feed'],
-  ['CNA Indonesia','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml']
+  ['CNA Indonesia','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml'],
+  // Additional official ANTARA English-language feeds
+  ['ANTARA English Latest','https://en.antaranews.com/rss/latest-news.xml'],
+  ['ANTARA English World','https://en.antaranews.com/rss/world.xml'],
+  ['ANTARA English Business','https://en.antaranews.com/rss/business-investment.xml'],
+  ['ANTARA English Current Issue','https://en.antaranews.com/rss/current-issue.xml'],
+  ['ANTARA English Explore Indonesia','https://en.antaranews.com/rss/explore-indonesia.xml'],
+  ['ANTARA English Articles','https://en.antaranews.com/rss/article.xml'],
+  ['ANTARA English Press Release','https://en.antaranews.com/rss/press-release.xml'],
+  // CNA category feeds published on its official RSS page
+  ['CNA Asia','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml&category=3346'],
+  ['CNA Bisnis','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml&category=3321'],
+  ['CNA Singapura','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml&category=3301'],
+  ['CNA Olahraga','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml&category=3246'],
+  ['CNA Dunia','https://www.cna.id/api/v1/rss-outbound-feed?_format=xml&category=3136'],
+  // Additional Indonesian publisher feeds; unavailable endpoints are reported, never fabricated
+  ['Tribunnews','https://www.tribunnews.com/rss'],
+  ['SINDOnews Nasional','https://nasional.sindonews.com/rss'],
+  ['Okezone','https://www.okezone.com/rss'],
+  ['Kontan Nasional','https://www.kontan.co.id/rss/nasional'],
+  ['Kontan Keuangan','https://www.kontan.co.id/rss/keuangan'],
+  ['RMOL','https://rmol.id/feed'],
+  ['VOI','https://www.voi.id/rss'],
+  ['RRI','https://www.rri.co.id/rss'],
+  ['Mongabay Indonesia','https://www.mongabay.co.id/feed'],
+  ['Media Indonesia','https://mediaindonesia.com/feed'],
+  ['Liputan6','https://feed.liputan6.com/rss/news'],
+  ['Suara News','https://www.suara.com/rss/news'],
+  ['Suara Bisnis','https://www.suara.com/rss/bisnis'],
+  ['JawaPos Nasional','https://www.jawapos.com/nasional/rss'],
+  ['Detik Berita','https://news.detik.com/berita/rss'],
+  ['Detik Finance','https://finance.detik.com/rss'],
+  ['CNN Indonesia Nasional','https://www.cnnindonesia.com/nasional/rss'],
+  ['CNN Indonesia Ekonomi','https://www.cnnindonesia.com/ekonomi/rss'],
+  ['CNBC Indonesia News','https://www.cnbcindonesia.com/news/rss'],
+  ['CNBC Indonesia Market','https://www.cnbcindonesia.com/market/rss']
  ];
+ // Remove duplicate URLs while retaining the first display label.
+ const uniqueFeedMap=new Map();
+ for(const f of feeds)if(!uniqueFeedMap.has(f[1]))uniqueFeedMap.set(f[1],f);
+ feeds.splice(0,feeds.length,...uniqueFeedMap.values());
  const termGroups=expandNewsTerms(q);
- let fetched=0, failed=0, matched=0, gateway='';
+ let fetched=0, failed=0, succeeded=0, matched=0, gateway='';
  const all=[], errors=[];
  async function fetchWithTimeout(url,ms){
   const controller=new AbortController();
@@ -138,40 +177,45 @@ function scoreNewsTitle(title, termGroups){
   finally{clearTimeout(timer)}
  }
  async function getFeed(feed){
-  // Reuse recent RSS responses after refresh/search to avoid downloading unchanged feeds.
-  const cacheKey='indodata-rss-v332:'+feed;
+  // Cache feed snapshots locally so repeated searches do not redownload unchanged RSS.
+  const cacheKey='indodata-rss-v350:'+feed;
   try{const cached=JSON.parse(sessionStorage.getItem(cacheKey)||'null');if(cached&&Date.now()-cached.time<15*60*1000&&Array.isArray(cached.items))return cached.items}catch{}
-  // First gateway returns parsed JSON; second returns raw XML for browser parsing.
-  const u1='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
+  const parseXmlItems=xml=>{
+   const doc=new DOMParser().parseFromString(xml,'text/xml');
+   if(doc.querySelector('parsererror'))throw Error('RSS/Atom XML tidak valid');
+   const nodes=[...doc.getElementsByTagName('item'),...doc.getElementsByTagName('entry')];
+   return nodes.map(node=>{
+    const pick=(names)=>{for(const name of names){const el=node.getElementsByTagName(name)[0]||node.getElementsByTagNameNS('*',name)[0];if(el?.textContent)return el.textContent.trim()}return ''};
+    const linkNode=node.getElementsByTagName('link')[0];
+    const link=linkNode?.textContent?.trim()||linkNode?.getAttribute?.('href')||pick(['guid','id']);
+    return {title:pick(['title']),link,pubDate:pick(['pubDate','published','updated','dc:date']),description:pick(['description','summary','content:encoded','content']),content:pick(['content:encoded','content'])};
+   }).filter(x=>x.title&&x.link);
+  };
+  // Prefer raw XML: unlike the free rss2json endpoint (normally 10 items/feed),
+  // this keeps every item exposed by the publisher's current RSS document.
   try{
-   const r=await fetchWithTimeout(u1,5000);
-   if(!r.ok)throw Error('rss2json HTTP '+r.status);
-   const d=await r.json();
-   if(d.status!=='ok')throw Error(d.message||'rss2json error');
-   gateway='rss2json';
-   const items=(d.items||[]).map(x=>({title:x.title,link:x.link,pubDate:x.pubDate,description:x.description,content:x.content}));
+   const u='https://api.allorigins.win/raw?url='+encodeURIComponent(feed);
+   const r=await fetchWithTimeout(u,4500);
+   if(!r.ok)throw Error('AllOrigins HTTP '+r.status);
+   const items=parseXmlItems(await r.text());
+   if(!items.length)throw Error('Feed kosong atau format tidak didukung');
+   gateway='AllOrigins XML';
    try{sessionStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),items}))}catch{}
    return items;
-  }catch(first){
-   const u2='https://api.allorigins.win/raw?url='+encodeURIComponent(feed);
-   const r=await fetchWithTimeout(u2,4000);
-   if(!r.ok)throw Error('rss2json: '+first.message+'; AllOrigins HTTP '+r.status);
-   const xml=await r.text();
-   const doc=new DOMParser().parseFromString(xml,'text/xml');
-   if(doc.querySelector('parsererror'))throw Error('RSS XML tidak valid');
-   gateway='AllOrigins';
-   const items=[...doc.querySelectorAll('item')].map(x=>({
-    title:x.querySelector('title')?.textContent||'',
-    link:x.querySelector('link')?.textContent||'',
-    pubDate:x.querySelector('pubDate')?.textContent||'',
-    description:x.querySelector('description')?.textContent||'',
-    content:x.getElementsByTagName('content:encoded')[0]?.textContent||''
-   }));
+  }catch(primary){
+   const u='https://api.rss2json.com/v1/api.json?rss_url='+encodeURIComponent(feed);
+   const r=await fetchWithTimeout(u,3500);
+   if(!r.ok)throw Error('AllOrigins: '+primary.message+'; rss2json HTTP '+r.status);
+   const d=await r.json();
+   if(d.status!=='ok')throw Error('AllOrigins: '+primary.message+'; rss2json: '+(d.message||'error'));
+   const items=(d.items||[]).map(x=>({title:x.title,link:x.link,pubDate:x.pubDate,description:x.description,content:x.content}));
+   if(!items.length)throw Error('Kedua gateway tidak mengembalikan item');
+   gateway='rss2json fallback';
    try{sessionStorage.setItem(cacheKey,JSON.stringify({time:Date.now(),items}))}catch{}
    return items;
   }
  }
- // A small worker pool avoids opening every RSS/CORS request simultaneously.
+ // A bounded worker pool keeps the larger feed directory reasonably fast.
  let feedIndex=0;
  async function feedWorker(){
   while(feedIndex<feeds.length && !stopped){
@@ -179,7 +223,7 @@ function scoreNewsTitle(title, termGroups){
    const [name,feed]=feeds[current];
    try{
     const items=await getFeed(feed);
-    fetched+=items.length;
+    succeeded++;fetched+=items.length;
     for(const item of items){
      const title=item.title||'';
      if(titleMatchesQuery(title,termGroups)){
@@ -189,7 +233,7 @@ function scoreNewsTitle(title, termGroups){
    }catch(err){failed++;errors.push(name+': '+err.message);console.warn('News RSS failed:',name,err)}
   }
  }
- await Promise.all(Array.from({length:Math.min(10,feeds.length)},()=>feedWorker()));
+ await Promise.all(Array.from({length:Math.min(16,feeds.length)},()=>feedWorker()));
  const seen=new Set();
  const unique=all.filter(item=>{
   const key=(item.link||'').trim()||normalize(item.title);
@@ -214,7 +258,7 @@ function scoreNewsTitle(title, termGroups){
  }else if(matched===0){
   diagnostic.textContent='BERITA RSS V'+APP_VERSION+': '+fetched+' item berhasil diterima, tetapi tidak ada yang cocok dengan kata kunci "'+q+'" maupun istilah terkait otomatis. Feed diperiksa: '+(feeds.length-failed)+'/'+feeds.length+'. RSS hanya menyediakan berita terbaru, bukan arsip penuh.';
  }else{
-  diagnostic.textContent='BERITA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diperiksa; '+matched+' berita cocok berdasarkan judul (termasuk terjemahan langsung);  '+Math.min(matched,n)+' ditampilkan. Gateway: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
+  diagnostic.textContent='BERITA RSS V'+APP_VERSION+' BERHASIL: '+fetched+' item diterima dari '+succeeded+'/'+feeds.length+' feed; '+matched+' berita cocok berdasarkan judul (termasuk terjemahan langsung); '+Math.min(matched,n)+' ditampilkan. Gateway terakhir: '+gateway+'. Feed gagal: '+failed+'/'+feeds.length+'.';
  }
  $('results').prepend(diagnostic);
  if(fetched===0)throw Error('Tidak ada feed berita yang berhasil diakses melalui gateway RSS. Lihat pesan diagnostik di bagian hasil.');
