@@ -1,0 +1,6 @@
+IndoData Collector V3.4.0
+- Fixed irrelevant RSS matches: news must match the headline using the searched term or a direct Indonesian/English equivalent.
+- Removed broad topic/entity expansion (for example, Russia no longer expands automatically to Ukraine).
+- Descriptions no longer cause unrelated headlines to qualify by themselves.
+- Faster RSS retrieval: up to 10 concurrent feeds, shorter request timeouts, and 15-minute session cache.
+- Crossref, OpenAlex, export, and existing UI retained.
