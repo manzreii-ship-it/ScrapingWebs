@@ -1,0 +1,6 @@
+IndoData Collector V3.1.1
+- Added cache-busting query versions to CSS and JavaScript assets.
+- Added a runtime version marker to ANTARA diagnostics.
+- Updated README and page labels to match the 17-feed implementation.
+- No backend, database, or permanent storage added.
+- Note: RSS gateways remain third-party and their availability must be tested in the deployed browser.
