@@ -1,0 +1,15 @@
+INDODATA COLLECTOR V4.1.0 — RSS DEEP SEARCH & SMART RELEVANCE
+
+Perubahan dari V4.0.0:
+- Memperbaiki bug runtime: feedResults sebelumnya dipakai tanpa deklarasi sehingga dapat membuat feed sukses terlihat gagal/tidak tercatat.
+- Statistik feed kini diperbarui setiap feed selesai, bukan hanya di akhir pencarian.
+- Audit runtime menampilkan jumlah feed diperiksa, berhasil, gagal, item diterima, relevan, dan duplikat.
+- Target berita RSS dibatasi tersendiri sesuai pilihan 10/20/50; target metadata ilmiah tetap terpisah.
+- Pencocokan Conflict diperketat: harus ada indikator konflik/perang sekaligus konteks geopolitik; frasa perang air, Perang Topat, perang harga, dan konflik lahan dikecualikan.
+- Papua diprioritaskan berdasarkan penyebutan wilayah pada judul atau isi.
+- MBG memakai istilah Makan Bergizi Gratis, MBG, SPPG, dan dapur MBG.
+- Deduplikasi memeriksa URL, GUID, dan kemiripan judul.
+- Paralelisme RSS diturunkan menjadi 6 worker agar endpoint publik tidak terlalu dibebani.
+- Mempertahankan RSS sebagai satu-satunya jalur berita; Crossref/OpenAlex tetap untuk metadata ilmiah.
+
+Validasi lokal: pemeriksaan sintaks JavaScript dan tes fungsi relevansi. Validasi live 71 feed tidak dapat dipastikan tanpa menjalankan website di browser dengan jaringan publik; status aktif/gagal ditentukan runtime dan ditampilkan di laporan per feed.
