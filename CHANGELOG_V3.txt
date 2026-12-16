@@ -19,3 +19,6 @@ V3.1 RSS DIAGNOSTICS + FALLBACK
 - Keyword matching now tolerates partial multi-word matches and ranks stronger matches first.
 - Displays a prominent diagnostic with fetched/matched/failed counts.
 - No database or permanent storage added.
+
+
+V3.6.0: Crossref/OpenAlex relevance filtering and per-source diagnostics. See CHANGELOG_V3_6_0.txt.

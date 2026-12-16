@@ -1,13 +1,12 @@
-# IndoData Collector V3.5.0 — Multi-Publisher RSS
+# IndoData Collector V3.6.0 — Relevance Filter Fix
 
 - Static GitHub Pages app; no backend or database.
-- Searches Crossref, OpenAlex, and 26 configured public RSS feeds (ANTARA categories plus other Indonesian publishers).
-- RSS retrieval uses up to six workers, an 8-second timeout for rss2json and a 6-second timeout for AllOrigins fallback.
-- Successful feed responses are cached in the current browser tab session for five minutes, including across page refreshes, to reduce repeated requests.
+- Searches Crossref, OpenAlex, and configured public RSS feeds.
+- Crossref and OpenAlex results are now filtered against the entered keyword (including selected direct Indonesian-English equivalents) before display.
+- Crossref/OpenAlex request up to five times the display limit (maximum 100) to allow relevant matches to be found after filtering.
+- Per-source diagnostics report received, relevant, and displayed metadata counts.
+- RSS keeps strict headline-only matching to avoid unrelated stories; public RSS/CORS gateway failures remain visible.
+- Successful RSS feed responses are cached in the current browser tab session for 15 minutes.
 - Keeps Excel export and deduplication.
 
-RSS providers and public CORS gateways can still fail or rate-limit requests. The app reports failed feeds; it does not fabricate results. RSS is a recent-item feed, not a complete historical news archive.
-
-
-## V3.5.0 RSS coverage
-The news collector now checks a broader set of public publisher RSS/Atom feeds. It prefers raw XML through a public CORS gateway to retain all items present in each feed, then falls back to rss2json. Feed availability varies by publisher and gateway; the app reports successful and failed feed counts. RSS is a latest-items stream, not a complete news archive.
+RSS feeds expose only recent publisher-selected items, not complete historical archives. Public gateways can fail or rate-limit; no news items are fabricated.

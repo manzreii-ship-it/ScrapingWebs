@@ -1,0 +1,14 @@
+INDODATA COLLECTOR V3.6.0 — SCIENTIFIC SEARCH RELEVANCE FIX
+
+- Fixed Crossref/OpenAlex results that were previously displayed without checking whether the returned title/abstract matched the user's query.
+- Added strict query-term filtering against title and abstract, with selected direct Indonesian-English equivalents (e.g. conflict/konflik, Russia/Rusia).
+- Increased API candidate retrieval to up to five times the requested display limit (maximum 100) before relevance filtering.
+- Added per-source diagnostics for received, relevant, and displayed records.
+- Reduced per-gateway RSS timeouts to limit waiting on unavailable feeds (3.5s primary, 2.5s fallback).
+- Kept RSS headline-only relevance filtering to prevent loosely related headlines from appearing.
+- Changed RSS session-cache namespace so V3.6.0 does not reuse old V3.5.0 cached feed snapshots.
+- No backend, database, paid API, GDELT, Google News API, or non-RSS news search added.
+
+LIMITATIONS
+- Crossref/OpenAlex only return a bounded candidate set per request; strict filtering can produce fewer than the selected limit.
+- RSS feeds expose only recent items, not complete historical archives. Public CORS gateways and publishers can fail or rate-limit.
