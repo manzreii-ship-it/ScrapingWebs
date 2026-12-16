@@ -11,3 +11,11 @@ RSS category feeds expose a limited recent window, not a complete historical new
 A public RSS-to-JSON converter is still required for a static browser-only GitHub Pages app;
 it may rate-limit or become unavailable. The app now reports this instead of silently
 marking an empty news result as a successful search.
+
+
+V3.1 RSS DIAGNOSTICS + FALLBACK
+- Adds AllOrigins raw-XML fallback when rss2json fails.
+- Expands official ANTARA category feeds using ANTARA RSS directory.
+- Keyword matching now tolerates partial multi-word matches and ranks stronger matches first.
+- Displays a prominent diagnostic with fetched/matched/failed counts.
+- No database or permanent storage added.
