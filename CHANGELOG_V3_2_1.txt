@@ -1,0 +1,8 @@
+INDODATA COLLECTOR V3.2.1 — SMART NEWS DISCOVERY
+
+- Added country, leader, city, and geopolitical entity aliases to improve discovery for queries such as Russia/Rusia.
+- Improved matching for longer word variants while preserving word boundaries.
+- Updated visible app version and script cache-busting URL to avoid loading stale V3.1.1 JavaScript.
+- Preserved the existing 17 ANTARA RSS feeds, Crossref, OpenAlex, Excel export, and deduplication.
+
+RSS feeds still expose a limited recent window; this update cannot retrieve articles absent from the feeds.
