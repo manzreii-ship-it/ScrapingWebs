@@ -1,0 +1,40 @@
+INDODATA COLLECTOR V4.1.5 — IMPLEMENTATION AUDIT
+
+Base: IndoData Collector V4.1.4 ZIP supplied in this conversation.
+
+Files changed:
+- assets/app.js
+- index.html
+- README.md
+
+Files added:
+- README_V4_1_5.txt
+- CHANGELOG_V4_1_5.txt
+- AUDIT_V4_1_5.txt
+
+Implementation:
+- Expanded local topic graph with additional cybersecurity, gaming, robotics, AI, business, education technology and materials-science families.
+- Added query-profile composition from recognized anchors, bilingual terms and conservative morphology for new/unregistered words.
+- Added contextual ambiguity checks for Java, Apple, Mercury, MLG and Hacker.
+- Relevance scoring uses headline 50, description 25, RSS category 15 and semantic context 10, with a minimum threshold and context penalties.
+- RSS feed priority is inferred from topic-family hints rather than only a small hard-coded list.
+- Existing 12-worker bounded RSS fetching, per-request timeout, AbortController, independent errors, session cache and incremental preview remain.
+- Fuzzy title duplicate threshold raised from 0.86 to 0.93 to reduce false merging of distinct reports.
+- Cache namespace changed to v415.
+
+Executed checks:
+- Node.js syntax check: PASS.
+- Static preservation assertions for UI controls, Excel export, STOP, Crossref/OpenAlex and RSS worker cap: PASS.
+- RSS inventory: 71 entries, 71 unique URLs: PASS.
+- Local semantic unit vectors: 29 queries (25 requested topics plus 4 unseen combinations) were evaluated. All 29 produced a local query profile. 28/29 sample headlines crossed the relevance threshold; the one that did not was the ambiguous bare query HACKER without cybersecurity context, intentionally rejected.
+- Ambiguity checks: Hacker cybersecurity context 85; Hacker as name-only 0; Java island 85; Java programming 85; Apple company 85; Apple fruit 85; Mercury planet 85; Mercury chemical element 85; unrelated MLG/music context 0; MLG/Makan Bergizi Gratis context 85.
+
+Not executed / not claimed:
+- Live browser RSS fetch against all public gateways was not run in this offline code-validation environment.
+- Therefore no live feed success/failure rate, end-to-end search duration, or before/after network speed can honestly be reported.
+- No real RSS result volume is claimed by the local unit tests.
+
+Limitations:
+- A browser-only local engine cannot reliably infer every genuinely novel concept or all world knowledge. Unknown terms retain exact phrase, token and conservative morphology matching; semantic expansion is strongest when connected to a known topic anchor or bilingual relationship.
+- RSS coverage/history and availability depend on publisher feeds, CORS gateways and network conditions.
+- GitHub Pages architecture and no-database requirement are preserved.

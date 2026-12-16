@@ -1,0 +1,25 @@
+INDODATA COLLECTOR V4.1.5
+
+1. Universal local query profile
+- Dynamic profile generation from multi-word queries, topic families and conservative Indonesian/English morphology.
+- Added cyber, gaming, robotics, AI, business, education technology and materials science topic families.
+- Existing topic families retained.
+
+2. Contextual relevance and ambiguity
+- Weighted headline (+50), description (+25), category (+15), semantic context (+10).
+- Added minimum relevance threshold and penalties for incidental/contextless matches.
+- Added conservative ambiguity handling for Java, Apple, Mercury, MLG and Hacker.
+
+3. RSS engine
+- Retains all configured 71 feeds and 12 concurrent workers.
+- Feed ordering now derives from inferred topic-family hints instead of a small hard-coded query list.
+- Existing independent feed failures, timeout/AbortController, cache, and incremental rendering retained.
+
+4. Deduplication
+- Fuzzy title threshold raised from 0.86 to 0.93 to reduce accidental merging of distinct reports.
+- RSS cache namespace bumped to v415 to avoid stale cached payloads from previous builds.
+
+5. Preservation
+- Existing interface, Excel export, STOP, Crossref, OpenAlex, browser session storage and GitHub Pages deployment retained.
+
+Validation in this build: JavaScript syntax check executed with Node.js. Query behavior and live RSS feed success rates require runtime/browser network testing and are not represented as passed here.
